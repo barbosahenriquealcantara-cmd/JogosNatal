@@ -116,6 +116,25 @@ button.orb:active{transform:translateY(12px);box-shadow:0 4px 0 #5c0601}
 @media (orientation:portrait){.lobby{grid-template-columns:1fr}.games{grid-template-columns:repeat(2,1fr)}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important}#snow{display:none}}
 
+/* jogos de movimento */
+[hidden]{display:none!important}
+body:not(.phone) #app{padding-bottom:64px}
+body:not(.phone) .lobby{gap:1.8vmin}body:not(.phone) .title svg{width:6vmin;height:6vmin}
+.games{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media (orientation:portrait){.games{grid-template-columns:repeat(3,1fr)}}
+.glasses{display:flex;justify-content:center;gap:2vmin;width:min(100%,1200px);height:48vh}
+.cup{flex:1;max-width:200px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:1vmin;font-weight:700;font-size:clamp(13px,2.4vmin,28px)}
+.cup .glass{position:relative;flex:1;width:100%;border:6px solid #fff;border-top:0;border-radius:8px 8px 34px 34px;background:rgba(255,255,255,.12);overflow:hidden}
+.cup .nog{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(#fffdf2 0 14px,#f6d98b 14px,#e0ad4f);transition:height .25s}
+.cup.shake .glass{animation:jolt .25s}
+@keyframes jolt{30%{transform:translateY(-14px) rotate(-3deg)}70%{transform:translateY(8px) rotate(3deg)}}
+.cup span{background:var(--c);border-radius:99px;padding:.1em .7em;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#sky{width:min(96vw,128vh);aspect-ratio:1000/600;border-radius:28px;background:linear-gradient(#14235c,#4a62b8);box-shadow:0 0 0 6px #fff3,0 16px 40px rgba(0,0,0,.4)}
+.chip.out{filter:grayscale(1);opacity:.4}
+.meter{width:min(80vw,380px);height:26px;border-radius:99px;background:#0005;overflow:hidden}
+.meter div{height:100%;width:0;background:var(--gold);transition:width .1s}
+.steer{font-size:110px;transition:transform .1s;margin-top:4vh}
+
 /* trilha sonora */
 .music-dock{position:fixed;left:14px;bottom:14px;z-index:12;display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid rgba(255,255,255,.22);border-radius:16px;background:rgba(8,18,54,.82);backdrop-filter:blur(12px);box-shadow:0 8px 26px rgba(0,0,0,.3);font-size:14px}
 .music-dock button{font-size:14px;padding:.55em .9em;border-radius:12px;box-shadow:0 3px 0 rgba(0,0,0,.3)}
@@ -181,6 +200,10 @@ const ICONS={
  memory:svg(r(10,18,44,62,'#fff',8)+r(46,26,44,62,'#ffd166',8)+p('M68 42l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1Z','#ef476f')+c(32,48,11,'#3a86ff')),
  colors:svg(c(34,38,24,'#ef476f')+c(68,40,22,'#3a86ff')+c(36,70,20,'#06d6a0')+c(68,70,22,'#ffd166')+c(26,30,6,'#fff8')+c(61,32,6,'#fff8')),
  mash:sled('#ef233c'),
+ eggnog:svg(p('M24 26h52l-7 62c-1 6-37 6-38 0Z','#fff')+p('M29 42h42l-5 44c-2 4-30 4-32 0Z','#f6c453')+p('M25 26c4-12 14-4 18-10s14-4 18 2 14-2 14 8Z','#fffdf2')+l('M58 24 72 4','#ef233c',7)),
+ gifts:svg(r(20,44,60,44,'#ef476f')+r(16,32,68,16,'#d63a60')+r(44,32,12,56,'#ffd166',0)+p('M50 32C30 32 30 10 42 16c6 3 8 10 8 16 0-6 2-13 8-16 12-6 12 16-8 16Z','#ffd166')+l('M8 10v14M92 14v18M76 4v10','#fff',4)),
+ statue:svg(p('M50 4 62 16 90 30 82 70 62 96H32L14 66l8-40 16-10Z','#bde8ff')+c(50,32,13,'#fff')+l('M50 46v24M50 54 30 40M50 54l22-12M50 70 36 88M50 70l16 16','#14213d',6)+c(45,30,2,'#14213d')+c(55,30,2,'#14213d')),
+
  dont:svg(c(50,54,40,'#8d0801')+c(50,48,40,'#ef233c')+r(44,20,12,36,'#fff',6)+c(50,70,7,'#fff'))
 };
 /* ================= SOM, NEVE E CONFETE ================= */
@@ -351,6 +374,26 @@ function phone(){
   let me=load('me',null)||{id:Math.random().toString(36).slice(2,10),name:''};
   let peer,conn,view,lastSeq=-1,joined=false,retry,heard=0;
   const send=m=>conn&&conn.open&&conn.send(m);
+  // sensores: tranco vertical (shake), intensidade (estátua) e inclinação
+  const S={motion:false,tilt:false,g:[0,0,0],shakes:0,sign:0,at:0,peak:0,gamma:0};
+  function onMotion(e){
+    const a=e.accelerationIncludingGravity;if(!a||a.x==null)return;
+    const v=[a.x,a.y,a.z];
+    if(!S.motion){S.g=v;S.motion=true}
+    S.g=S.g.map((g,i)=>g*.9+v[i]*.1);
+    const lin=v.map((x,i)=>x-S.g[i]),mag=Math.hypot(...lin),gl=Math.hypot(...S.g)||1;
+    S.peak=Math.max(S.peak,mag);
+    // conta cada ida e volta no eixo vertical (para cima e para baixo)
+    const vert=lin.reduce((t,x,i)=>t+x*S.g[i],0)/gl,now=Date.now();
+    if(Math.abs(vert)>5&&Math.sign(vert)!==S.sign&&now-S.at>90){S.sign=Math.sign(vert);S.at=now;S.shakes++}
+  }
+  const onTilt=e=>{if(e.gamma!=null){S.tilt=true;S.gamma=e.gamma}};
+  function sensors(){
+    const start=()=>{addEventListener('devicemotion',onMotion);addEventListener('deviceorientation',onTilt)};
+    const M=window.DeviceMotionEvent;
+    // iPhone só libera os sensores depois de um toque
+    if(M&&M.requestPermission)M.requestPermission().then(r=>r==='granted'&&start()).catch(()=>{});else start();
+  }
   function connect(){
     clearTimeout(retry);conn=null;if(peer)peer.destroy();lastSeq=-1;
     show('<div class="hero">'+HAT+'</div><h2>Conectando…</h2><p>Se demorar, confira se está no mesmo Wi-Fi do tablet.</p>');
@@ -374,7 +417,7 @@ function phone(){
   function done(){beep([660,880]);show(head(view)+'<div class="status">✓</div><h2>Enviado!</h2><p>Olhe para a TV</p>')}
   function render(){
     const v=view;
-    if(v.seq===lastSeq&&(v.k==='draw'||v.k==='mash'))return;
+    if(v.seq===lastSeq&&['draw','mash','shake','tilt','freeze'].includes(v.k))return;
     lastSeq=v.seq;
     if(v.done)return done();
     show(head(v)+(v.title?`<h2>${esc(v.title)}</h2>`:'')+(v.text?`<div class="card">${esc(v.text)}</div>`:'')+(v.k==='wait'?'<div class="hero">'+HAT+'</div>':''));
@@ -405,6 +448,31 @@ function phone(){
       b.onpointerdown=()=>{n++;b.textContent=n;navigator.vibrate?.(8)};
       const iv=setInterval(()=>{if(view.seq!==seq)return clearInterval(iv);if(n!==sent){sent=n;send({t:'a',seq,v:n})}},150);
     }
+    if(v.k==='shake'){
+      add('<div class="hero">'+ICONS.eggnog+'</div>');
+      const count=add('<div class="huge gold">0</div>'),tap=add('<button class="b-blue">Sem sensor? Toque aqui</button>');
+      const seq=v.seq,base=S.shakes;let taps=0,sent=0;
+      tap.hidden=true;tap.onpointerdown=()=>taps++;
+      setTimeout(()=>{if(!S.motion)tap.hidden=false},1500);
+      const iv=setInterval(()=>{if(view.seq!==seq)return clearInterval(iv);const n=S.motion?S.shakes-base:taps;
+        if(n!==sent){sent=n;count.textContent=n;navigator.vibrate?.(15);send({t:'a',seq,v:n})}},120);
+    }
+    if(v.k==='tilt'){
+      const icon=add('<div class="steer">🛷</div>'),pad=add('<div class="row"><button class="b-blue">◀</button><button class="b-blue">▶</button></div>');
+      const seq=v.seq;let key=0,sent=null;
+      pad.hidden=true;
+      [...pad.children].forEach((b,i)=>{b.onpointerdown=()=>key=i?1:-1;b.onpointerup=b.onpointerleave=b.onpointercancel=()=>key=0});
+      setTimeout(()=>{if(!S.tilt)pad.hidden=false},1500);
+      const iv=setInterval(()=>{if(view.seq!==seq)return clearInterval(iv);
+        const x=Math.round(Math.max(-1,Math.min(1,S.tilt?S.gamma/25:key))*20)/20;
+        icon.style.transform=`rotate(${x*35}deg)`;
+        if(x!==sent){sent=x;send({t:'a',seq,v:x})}},80);
+    }
+    if(v.k==='freeze'){
+      const bar=add('<div class="meter"><div></div></div>').firstChild,seq=v.seq;S.peak=0;
+      const iv=setInterval(()=>{if(view.seq!==seq)return clearInterval(iv);
+        const m=S.motion?Math.round(S.peak*10)/10:-1;S.peak=0;bar.style.width=Math.min(100,Math.max(0,m)*8)+'%';send({t:'a',seq,v:m})},150);
+    }
     if(v.k==='draw'){
       const cv=add('<canvas id="pad" width="600" height="600"></canvas>'),x=cv.getContext('2d');
       let color=PAINT[0],size=7,erase=false,last=null;
@@ -423,7 +491,7 @@ function phone(){
     }
   }
   show(`<div class="hero">${HAT}</div><h1>Festa de Natal</h1><form class="panel"><input id="n" maxlength="12" placeholder="Seu nome" value="${esc(me.name)}" autocomplete="off"><button class="b-green">Entrar na festa</button></form>`);
-  app.querySelector('form').onsubmit=e=>{e.preventDefault();const n=$('#n').value.trim();if(!n)return;me.name=n;save('me',me);joined=true;wake();beep([523,784]);connect()};
+  app.querySelector('form').onsubmit=e=>{e.preventDefault();const n=$('#n').value.trim();if(!n)return;me.name=n;save('me',me);joined=true;sensors();wake();beep([523,784]);connect()};
   document.addEventListener('visibilitychange',()=>{if(joined&&!document.hidden){heard=Date.now();if(!(conn&&conn.open))connect()}});
 }
 
@@ -497,7 +565,7 @@ function host(){
   const clock=(left,total)=>{const t=$('#timer');if(left==null){t.className='';return}const n=Math.ceil(left);
     if(n<=5&&total>6&&t.textContent!=n)beep([990],.07);
     t.className='on'+(left<=5?' low':'');t.style.setProperty('--p',(left/total*100)+'%');t.innerHTML=`<b>${n}</b>`};
-  async function ask(list,view,secs,{onAnswer,until,onDraw}={}){
+  async function ask(list,view,secs,{onAnswer,until,onDraw,quiet}={}){
     const res={},start=Date.now();
     cur={seq:{},on(id,m){
       if(m.t!=='a'){onDraw&&onDraw(m);return}
@@ -507,7 +575,7 @@ function host(){
     }};
     list.forEach(id=>{const v={seq:++seq,...(typeof view==='function'?view(id):view)};cur.seq[id]=v.seq;setView(id,v)});
     while(Date.now()-start<secs*1000){
-      clock(secs-(Date.now()-start)/1000,secs);
+      if(!quiet)clock(secs-(Date.now()-start)/1000,secs);
       await sleep(100);
       const on=list.filter(id=>conns[id]);
       if(until?until(res):on.length&&on.every(id=>res[id]))break;
@@ -579,7 +647,7 @@ function host(){
     $('#mix').hidden=cfg.mode==='solo';
     app.querySelectorAll('[data-g]').forEach(b=>b.classList.toggle('off',!!blocked(GAMES[b.dataset.g])));
   }
-  const blocked=g=>ids().length<g.min?`${g.name} precisa de pelo menos ${g.min} jogadores`:g.key==='mash'&&units().length<2?'Precisa de pelo menos 2 times para disputar':'';
+  const blocked=g=>ids().length<g.min?`${g.name} precisa de pelo menos ${g.min} jogadores`:['mash','eggnog'].includes(g.key)&&units().length<2?'Precisa de pelo menos 2 times para disputar':'';
   async function roll(){
     const ok=GAMES.filter(g=>!blocked(g));
     if(!ok.length)return toast('Faltam jogadores para começar');
@@ -791,6 +859,117 @@ function host(){
     }
   }
 
+  const countdown=async()=>{for(let i=3;i>0;i--){$('#cd').textContent=i;beep([440],.15);await sleep(1000)}$('#cd').remove();beep([880],.3)};
+  /* ---- 9. Eggnog ---- */
+  async function eggnog(){
+    for(let r=1;r<=2;r++){
+      const list=ids(),teams=units(list),n={},goal=60;
+      const power=u=>{const m=members(u,list);return m.reduce((s,i)=>s+(n[i]||0),0)/m.length};
+      const label=u=>cfg.mode==='solo'?P(members(u,list)[0]).name:unitName(u),col=u=>UNIT_COLORS[u%10];
+      screen(`<h2>Batam o eggnog! · ${r} de 2</h2><p>Chacoalhe o celular para cima e para baixo. Segure firme!</p><div class="glasses">${teams.map(u=>`<div class="cup" style="--c:${col(u)}"><div class="glass"><div class="nog"></div></div><span>${esc(label(u))}</span></div>`).join('')}</div><div class="huge gold" id="cd">3</div>`);
+      idle('Segure firme o celular! 🥛');await countdown();
+      const cups=[...app.querySelectorAll('.cup')];
+      await ask(list,{k:'shake',title:'CHACOALHE!'},30,{
+        onAnswer(id,v){
+          n[id]=Math.max(n[id]||0,Math.min(500,+v||0));
+          const i=teams.indexOf(P(id).u),cup=cups[i];if(!cup)return;
+          cup.querySelector('.nog').style.height=Math.min(100,power(teams[i])/goal*100)+'%';
+          if(!cup.classList.contains('shake')){cup.classList.add('shake');setTimeout(()=>cup.classList.remove('shake'),260)}
+        },
+        until:()=>teams.some(u=>power(u)>=goal)
+      });
+      const rank=[...teams].sort((a,b)=>power(b)-power(a)),tie=!power(rank[0])||power(rank[0])===power(rank[1]);
+      if(!tie){members(rank[0],list).forEach(i=>add(i,80));if(teams.length>2)members(rank[1],list).forEach(i=>add(i,40))}
+      await sleep(1500);
+      screen(`<div class="hero">${ICONS.eggnog}</div><div class="huge gold">${tie?'Empate!':esc(label(rank[0]))}</div>${tie?'':'<h2>fez o melhor eggnog!</h2>'}`);
+      if(!tie)confetti();await sleep(5000);
+    }
+  }
+  /* ---- 10. Chuva de presentes ---- */
+  async function gifts(){
+    const list=ids(),steer={},got={};
+    screen(`<h2>Chuva de presentes</h2><canvas id="sky" width="1000" height="600"></canvas><div class="huge gold" id="cd">3</div>`);
+    idle('Celular em pé. Incline para os lados! 🛷');await countdown();
+    const x=$('#sky').getContext('2d'),g=gen;
+    const img=code=>{const i=new Image();i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(code.replace('<svg ','<svg width="200" height="200" '));return i};
+    const gift=img(pic(1)),star=img(pic(5)),sleds=Object.fromEntries(list.map(id=>[id,img(sled(color(id)))]));
+    const pos=Object.fromEntries(list.map((id,i)=>[id,(i+.5)*1000/list.length]));
+    let items=[],pops=[],last=performance.now(),spawn=0,running=true;
+    (function frame(now){
+      if(!running||g!==gen)return;
+      const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;
+      spawn-=dt;
+      if(spawn<=0){spawn=.9/(1+list.length*.3);const k=Math.random();items.push({x:40+Math.random()*920,y:-30,v:170+Math.random()*130,type:k<.22?'coal':k<.3?'star':'gift'})}
+      list.forEach(id=>pos[id]=Math.max(55,Math.min(945,pos[id]+(steer[id]||0)*520*dt)));
+      items=items.filter(it=>{
+        it.y+=it.v*dt;
+        if(it.y>500&&it.y<560){
+          const who=list.filter(id=>Math.abs(pos[id]-it.x)<58).sort((a,b)=>Math.abs(pos[a]-it.x)-Math.abs(pos[b]-it.x))[0];
+          if(who){const pts={gift:10,star:30,coal:-15}[it.type];add(who,pts);got[who]=(got[who]||0)+pts;pops.push({x:it.x,y:500,t:1,s:(pts>0?'+':'')+pts});beep([pts>0?880:160],.05);return false}
+        }
+        return it.y<640;
+      });
+      x.clearRect(0,0,1000,600);
+      x.fillStyle='#eef6ff';x.fillRect(0,562,1000,38);
+      items.forEach(it=>{
+        if(it.type==='coal'){x.fillStyle='#14151c';x.beginPath();x.arc(it.x,it.y,22,0,7);x.fill();x.fillStyle='#fb8500';x.fillRect(it.x-7,it.y-4,6,6)}
+        else x.drawImage(it.type==='star'?star:gift,it.x-28,it.y-28,56,56);
+      });
+      x.textAlign='center';x.font='bold 20px Fredoka,sans-serif';
+      list.forEach(id=>{
+        x.drawImage(sleds[id],pos[id]-62,462,124,124);
+        x.fillStyle=color(id);x.fillRect(pos[id]-45,570,90,26);x.fillStyle='#fff';x.fillText(P(id).name,pos[id],589);
+      });
+      x.font='bold 34px Fredoka,sans-serif';
+      pops=pops.filter(o=>(o.t-=dt)>0);pops.forEach(o=>{x.fillStyle=o.s[0]==='+'?'#ffd166':'#ff6b6b';x.fillText(o.s,o.x,o.y-(1-o.t)*60)});
+      requestAnimationFrame(frame);
+    })(last);
+    try{
+      await ask(list,{k:'tilt',title:'Incline para pilotar!',text:'Pegue presentes e estrelas. Fuja do carvão!'},40,{
+        onAnswer(id,v){steer[id]=Math.max(-1,Math.min(1,+v||0))},until:()=>false
+      });
+    }finally{running=false}
+    const rank=[...list].sort((a,b)=>(got[b]||0)-(got[a]||0));
+    screen(`<div class="hero">${ICONS.gifts}</div><h1>Melhores entregadores</h1>${rank.slice(0,3).map((id,i)=>`<h2>${i+1}º ${chip(id)} ${got[id]||0}</h2>`).join('')}`);
+    confetti();await sleep(5000);
+  }
+  /* ---- 11. Estátua de gelo ---- */
+  async function statue(){
+    const list=ids(),hadMusic=musicEnabled,out=new Set(),noSensor=new Set(),moved={};
+    const alive=()=>list.filter(id=>!out.has(id)&&!noSensor.has(id)&&conns[id]);
+    const names=()=>{const e=$('#alive');if(e)e.innerHTML=list.map(id=>`<span class="chip${out.has(id)||noSensor.has(id)?' out':''}" style="--c:${color(id)}"><i>${out.has(id)?'🧊':'💃'}</i>${esc(P(id).name)}</span>`).join('')};
+    let phase='dance',until=0,round=1,over=false;
+    const dance=()=>{phase='dance';until=Date.now()+4000+Math.random()*5000;list.forEach(id=>moved[id]=0);startMusic();
+      screen(`<h3>Rodada ${round} de 5</h3><div class="signal" style="--c:#16b364"><div class="huge">DANCEM!</div></div><div class="chips" id="alive"></div>`);names()};
+    const freeze=()=>{phase='freeze';until=Date.now()+4500;stopMusic();beep([1568,1175],.12,'square');
+      screen(`<h3>Rodada ${round} de 5</h3><div class="signal" style="--c:#2f7bff"><div class="huge">ESTÁTUA!</div></div><div class="chips" id="alive"></div>`);names()};
+    screen('<h2>Segure o celular na mão. Quando a música parar, congele!</h2><div class="huge gold" id="cd">3</div>');
+    idle('Prepare a dança! 💃');await countdown();
+    try{
+      dance();
+      await ask(list,{k:'freeze',title:'Dance com o celular na mão'},300,{
+        quiet:true,
+        onAnswer(id,v){
+          v=+v;if(v<0){noSensor.add(id);return}
+          if(phase==='dance')moved[id]=Math.max(moved[id]||0,v);
+          // 1,3 s de tolerância para conseguir parar
+          else if(until-Date.now()<3200&&v>1.8&&!out.has(id)){out.add(id);beep([200,140],.15,'sawtooth');names()}
+        },
+        until:()=>{
+          if(Date.now()<until)return false;
+          if(phase==='dance'){freeze();return false}
+          // só pontua quem dançou de verdade
+          alive().forEach(id=>{if(moved[id]>2.5)add(id,30)});
+          if(++round>5||alive().length<=1){over=true;return true}
+          dance();return false;
+        }
+      });
+    }finally{hadMusic?startMusic():stopMusic()}
+    const win=alive();if(over&&win.length===1)add(win[0],60);
+    screen(`<div class="hero">${ICONS.statue}</div><h1>${win.length?(win.length===1?'Sobreviveu:':'Sobreviveram:'):'Todo mundo virou gelo!'}</h1>${chips(win)}${noSensor.size?'<p>Sem sensor de movimento: '+[...noSensor].map(i=>esc(P(i).name)).join(', ')+'</p>':''}`);
+    confetti();await sleep(6000);
+  }
+
   const GAMES=[
     {key:'impostor',name:'Quem é o impostor?',fn:impostor,min:3,col:['#6d597a','#355070'],help:'Todos recebem a mesma palavra, menos um. Deem dicas em voz alta e descubram quem está fingindo.'},
     {key:'best',name:'Melhor resposta',fn:best,min:3,col:['#219ebc','#126782'],help:()=>'Responda no celular e depois vote na melhor, sem saber de quem é.'+(cfg.mode==='solo'?'':' Não vale votar no próprio time.')},
@@ -799,7 +978,10 @@ function host(){
     {key:'memory',name:'Memória relâmpago',fn:memory,min:1,col:['#8338ec','#5a189a'],help:'Olhe bem a TV. Depois responda quantos apareceram.'},
     {key:'colors',name:'Caça às cores',fn:colors,min:1,col:['#0096a7','#006d77'],help:'Toque na cor certa no celular. Cuidado: a palavra engana!'},
     {key:'mash',name:'Mash Button',fn:mash,min:2,col:['#2a9d3f','#166534'],help:()=>units().length===2?'Cabo de guerra: aperte sem parar para puxar o trenó para o seu lado!':'Corrida de trenós: quanto mais rápido apertar, mais o seu trenó anda!'},
-    {key:'dont',name:'Não aperte!',fn:dont,min:1,col:['#e63946','#7f1d1d'],help:'Só aperte quando a TV mandar. Errou, perde pontos.'}
+    {key:'dont',name:'Não aperte!',fn:dont,min:1,col:['#e63946','#7f1d1d'],help:'Só aperte quando a TV mandar. Errou, perde pontos.'},
+    {key:'eggnog',name:'Bata o eggnog',fn:eggnog,min:2,col:['#c98a1b','#8a5a0a'],help:'Chacoalhem o celular para cima e para baixo até encher o copo!'},
+    {key:'gifts',name:'Chuva de presentes',fn:gifts,min:1,col:['#3a5bd9','#1f2f86'],help:'Incline o celular para mover o seu trenó. Presente +10, estrela +30, carvão −15.'},
+    {key:'statue',name:'Estátua de gelo',fn:statue,min:2,col:['#2a9fd6','#14577a'],help:'Dancem enquanto a música toca. Quando parar, ninguém se mexe!'}
   ];
 }
 
