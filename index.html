@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Festa de Natal 🎄</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:system-ui,sans-serif;background:#0f3d2e;color:#fff;text-align:center;min-height:100dvh;padding:2vmin;user-select:none}
+h1{font-size:clamp(24px,5vmin,56px);margin:1vmin}
+h2{font-size:clamp(20px,4vmin,44px);margin:1.5vmin}
+p{font-size:clamp(16px,2.8vmin,30px);margin:1vmin}
+button,input{font:inherit;font-size:clamp(18px,3vmin,30px);border:0;border-radius:14px;padding:.6em 1em;margin:.3em}
+button{background:#d62839;color:#fff;font-weight:700;touch-action:manipulation}
+button:disabled{opacity:.4}
+input{width:90%;max-width:500px;color:#111;background:#fff;user-select:text}
+.alt{background:#2b6cb0}
+.wide{display:block;width:96%;max-width:600px;margin:10px auto}
+.huge{width:80vw;height:80vw;max-width:55vh;max-height:55vh;border-radius:50%;font-size:40px}
+.chip{display:inline-block;padding:.3em .8em;margin:.3em;border-radius:30px;background:#0006;font-size:clamp(14px,2.6vmin,28px)}
+.t0{background:#c1121f}.t1{background:#1d6fd1}
+.card{background:#fff;color:#111;border-radius:16px;padding:2vmin;margin:1vmin auto;max-width:900px;font-size:clamp(18px,3.2vmin,34px)}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:1.5vmin;max-width:1000px;margin:2vmin auto}
+#qr{background:#fff;padding:12px;display:inline-block;border-radius:12px}
+#timer{position:fixed;top:1vmin;right:2vmin;font-size:clamp(28px,6vmin,70px);font-weight:800}
+canvas{background:#fff;border-radius:12px;touch-action:none;width:min(94vw,58vh);height:min(94vw,58vh)}
+.bar{height:8vmin;border-radius:12px;overflow:hidden;display:flex;margin:4vmin}
+.bar div{transition:width .2s}
+.big{font-size:clamp(50px,14vmin,160px);font-weight:900;margin:3vmin}
+</style>
+</head>
+<body>
+<div id="timer"></div>
+<div id="app"></div>
+<script>
+const $=s=>document.querySelector(s), app=$('#app');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const rnd=a=>a[Math.random()*a.length|0];
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const PEER_OPTS=window.PEER_OPTS||{};
+const PREFIX='festa-natal-';
+const room=new URLSearchParams(location.search).get('s');
+async function wake(){try{await navigator.wakeLock.request('screen')}catch{}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});
+document.addEventListener('click',wake,{once:true});
+
+/* ================= CELULAR ================= */
+function phone(){
+  let me=load('me',null)||{id:Math.random().toString(36).slice(2,10),name:''};
+  let peer,conn,view,lastSeq=-1,joined=false;
+  const send=m=>conn&&conn.open&&conn.send(m);
+  function connect(){
+    if(peer)peer.destroy();
+    app.innerHTML='<h2>Conectando…</h2><p>Se demorar, confira se está no mesmo Wi-Fi do tablet.</p>';
+    peer=new Peer(PEER_OPTS);
+    const mine=peer;
+    let retry=setTimeout(connect,9000);
+    const again=()=>{if(mine!==peer)return;clearTimeout(retry);retry=setTimeout(connect,2000)};
+    peer.on('open',()=>{
+      conn=peer.connect(PREFIX+room,{reliable:true,serialization:'json'});
+      conn.on('open',()=>{clearTimeout(retry);send({t:'join',id:me.id,name:me.name})});
+      conn.on('data',m=>{if(m.t==='view'){view=m;render()}if(m.t==='full')app.innerHTML='<h2>Sala cheia (10 jogadores)</h2>'});
+      conn.on('close',again);
+    });
+    peer.on('error',again);
+  }
+  function answer(v){send({t:'a',seq:view.seq,v})}
+  function done(){app.innerHTML='<div class="big">✅</div><h2>Enviado! Olhe para a TV</h2>'}
+  function render(){
+    const v=view;
+    if(v.seq===lastSeq&&v.k==='draw')return;
+    lastSeq=v.seq;
+    let h=`<p><span class="chip t${v.team}">${esc(me.name)}</span></p>`;
+    if(v.title)h+=`<h2>${esc(v.title)}</h2>`;
+    if(v.text)h+=`<p>${esc(v.text)}</p>`;
+    if(v.done){done();return}
+    app.innerHTML=h;
+    if(v.k==='choice'){
+      v.options.forEach((o,i)=>{
+        const b=document.createElement('button');b.className='wide alt';b.textContent=o.label??o;
+        if(o.color){b.style.background=o.color;b.style.height='14vh'}
+        b.onclick=()=>{answer(i);done()};app.append(b);
+      });
+    }
+    if(v.k==='text'){
+      app.insertAdjacentHTML('beforeend','<form><input maxlength="80" autocomplete="off"><button>Enviar</button></form><p id="fb"></p>');
+      app.querySelector('form').onsubmit=e=>{
+        e.preventDefault();const i=app.querySelector('input'),t=i.value.trim();if(!t)return;
+        answer(t);
+        if(v.multi){i.value='';$('#fb').textContent='Você chutou: '+t}else done();
+      };
+    }
+    if(v.k==='press'){
+      const b=document.createElement('button');b.className='huge';b.textContent=v.label;app.append(b);
+      b.onpointerdown=()=>{answer(1);done()};
+    }
+    if(v.k==='mash'){
+      const b=document.createElement('button');b.className='huge';b.textContent='APERTA!';app.append(b);
+      let n=0,sent=0;const seq=v.seq;
+      b.onpointerdown=()=>{n++;b.textContent=n};
+      const iv=setInterval(()=>{if(view.seq!==seq)return clearInterval(iv);if(n!==sent){sent=n;send({t:'a',seq,v:n})}},200);
+    }
+    if(v.k==='draw'){
+      app.insertAdjacentHTML('beforeend','<canvas width="600" height="600"></canvas><br><button class="alt">Apagar tudo</button>');
+      const c=app.querySelector('canvas'),x=c.getContext('2d');x.lineWidth=7;x.lineCap='round';
+      let last=null;
+      const pos=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height].map(n=>Math.round(n*1000)/1000)};
+      const line=(a,b)=>{x.beginPath();x.moveTo(a[0]*600,a[1]*600);x.lineTo(b[0]*600,b[1]*600);x.stroke();send({t:'d',seq:v.seq,s:[...a,...b]})};
+      c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);last=pos(e);line(last,last)};
+      c.onpointermove=e=>{if(!last)return;const p=pos(e);line(last,p);last=p};
+      c.onpointerup=c.onpointercancel=()=>last=null;
+      app.querySelector('button').onclick=()=>{x.clearRect(0,0,600,600);send({t:'clear',seq:v.seq})};
+    }
+  }
+  function ask(){
+    app.innerHTML=`<h1>🎄 Festa de Natal</h1><form><input id="n" maxlength="12" placeholder="Seu nome" value="${esc(me.name)}"><br><button>Entrar</button></form>`;
+    app.querySelector('form').onsubmit=e=>{e.preventDefault();const n=$('#n').value.trim();if(!n)return;me.name=n;save('me',me);joined=true;wake();connect()};
+  }
+  document.addEventListener('visibilitychange',()=>{if(joined&&!document.hidden&&!(conn&&conn.open))connect()});
+  ask();
+}
+
+/* ================= TV (TABLET) ================= */
+function host(){
+  const code=load('code',null)||Math.random().toString(36).slice(2,7);save('code',code);
+  const players=load('players',{}); // id -> {name,team,score}
+  const conns={}, views={};
+  let gen=0,seq=0,cur=null,inMenu=true,lobbyReady=false;
+  const ids=()=>Object.keys(players).filter(id=>conns[id]&&conns[id].open);
+  const P=id=>players[id];
+  const chip=id=>`<span class="chip t${P(id).team}">${esc(P(id).name)}</span>`;
+  const persist=()=>save('players',players);
+  const add=(id,n)=>{if(P(id)){P(id).score+=n;persist()}};
+  const push=id=>{const c=conns[id];if(c&&c.open)c.send({t:'view',team:P(id).team,...(views[id]||{k:'wait',seq:0,title:'Olhe para a TV 👀'})})};
+  const setView=(id,v)=>{views[id]=v;push(id)};
+  const idle=(title='Olhe para a TV 👀',list=ids())=>list.forEach(id=>setView(id,{k:'wait',seq:++seq,title}));
+
+  const peer=new Peer(PREFIX+code,PEER_OPTS);
+  peer.on('open',()=>{lobbyReady=true;menu()});
+  peer.on('disconnected',()=>setTimeout(()=>!peer.destroyed&&peer.reconnect(),2000));
+  peer.on('error',e=>{if(!lobbyReady){app.innerHTML=`<h2>Erro de conexão (${esc(e.type)})</h2><p>Tentando de novo…</p>`;setTimeout(()=>location.reload(),4000)}});
+  peer.on('connection',c=>{
+    let pid=null;
+    c.on('data',m=>{
+      if(m.t==='join'){
+        if(!players[m.id]){
+          if(ids().length>=10){c.send({t:'full'});return}
+          const a=ids().filter(i=>P(i).team===0).length;
+          players[m.id]={team:a*2<=ids().length?0:1,score:0};
+        }
+        pid=m.id;players[pid].name=String(m.name).slice(0,12);conns[pid]=c;persist();push(pid);
+        if(inMenu)menu();
+      }else if(pid&&cur&&cur.seq[pid]===m.seq)cur.on(pid,m);
+    });
+    c.on('close',()=>{if(conns[pid]===c){delete conns[pid];if(inMenu)menu()}});
+  });
+  app.innerHTML='<h2>Abrindo a sala…</h2>';
+
+  /* ---- ferramentas ---- */
+  const sleep=ms=>{const g=gen;return new Promise((ok,no)=>setTimeout(()=>g===gen?ok():no('stop'),ms))};
+  const screen=h=>{app.innerHTML=h+'<p><button class="alt" id="back">⬅ Menu</button></p>';$('#back').onclick=menu};
+  // mostra uma pergunta nos celulares e espera as respostas
+  async function ask(list,view,secs,{onAnswer,until,onDraw}={}){
+    const res={},start=Date.now();
+    cur={seq:{},on(id,m){
+      if(m.t!=='a'){onDraw&&onDraw(m);return}
+      const t=Date.now()-start;
+      if(onAnswer)onAnswer(id,m.v,t,res);
+      else if(!res[id]){res[id]={v:m.v,t};views[id]={...views[id],done:true}}
+    }};
+    list.forEach(id=>{const v={seq:++seq,...(typeof view==='function'?view(id):view)};cur.seq[id]=v.seq;setView(id,v)});
+    while(Date.now()-start<secs*1000){
+      $('#timer').textContent=Math.ceil(secs-(Date.now()-start)/1000);
+      await sleep(100);
+      const on=list.filter(id=>conns[id]);
+      if(until?until(res):on.length&&on.every(id=>res[id]))break;
+    }
+    $('#timer').textContent='';cur=null;idle(undefined,list);
+    return res;
+  }
+  const speed=(t,secs)=>Math.round(100-50*Math.min(1,t/(secs*1000)));
+  const teamScore=t=>{const l=Object.values(players).filter(p=>p.team===t);return l.length?Math.round(l.reduce((s,p)=>s+p.score,0)/l.length):0};
+  function scoreHtml(){
+    return `<h2><span class="chip t0">Time Vermelho: ${teamScore(0)}</span> <span class="chip t1">Time Azul: ${teamScore(1)}</span></h2>
+    <p>${Object.keys(players).sort((a,b)=>P(b).score-P(a).score).map((id,i)=>`<span class="chip t${P(id).team}">${i+1}º ${esc(P(id).name)} · ${P(id).score}</span>`).join('')}</p>`;
+  }
+
+  /* ---- menu ---- */
+  function menu(){
+    gen++;cur=null;inMenu=true;$('#timer').textContent='';
+    idle('Aguardando o próximo jogo 🎁');
+    const url=location.href.split('?')[0]+'?s='+code;
+    app.innerHTML=`<h1>🎄 Festa de Natal</h1><div id="qr"></div><p>Aponte a câmera para entrar (${ids().length}/10)</p>
+    <p>${ids().map(chip).join('')||'Ninguém ainda'}</p>
+    <div class="grid">${GAMES.map((g,i)=>`<button data-g="${i}">${g[0]}</button>`).join('')}</div>
+    ${scoreHtml()}
+    <button class="alt" id="mix">🔀 Sortear times</button><button class="alt" id="zero">Zerar tudo</button><button class="alt" id="full">⛶ Tela cheia</button>`;
+    new QRCode($('#qr'),{text:url,width:220,height:220});
+    app.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>run(GAMES[b.dataset.g]));
+    $('#mix').onclick=()=>{shuffle(ids()).forEach((id,i)=>P(id).team=i%2);persist();menu()};
+    $('#zero').onclick=()=>{if(!confirm('Zerar pontos e remover quem saiu?'))return;Object.keys(players).forEach(id=>{if(!conns[id])delete players[id];else P(id).score=0});persist();menu()};
+    $('#full').onclick=()=>document.documentElement.requestFullscreen?.();
+  }
+  async function run([name,fn,min,help]){
+    if(ids().length<min){alert(`${name} precisa de pelo menos ${min} jogadores`);return}
+    gen++;inMenu=false;
+    try{
+      screen(`<h1>${name}</h1><div class="card">${help}</div>`);await sleep(6000);
+      await fn();
+      screen(`<h1>Fim de ${name}!</h1>${scoreHtml()}`);idle();
+    }catch(e){if(e!=='stop'){console.error(e);menu()}}
+  }
+  // sorteia sem repetir até acabar a lista
+  const decks=new Map();
+  const draw=list=>{let d=decks.get(list);if(!d||!d.length)decks.set(list,d=shuffle(list));return d.pop()};
+
+  /* ---- 1. Impostor ---- */
+  async function impostor(){
+    const list=shuffle(ids()),imp=rnd(list),[cat,word]=draw(WORDS);
+    screen(`<h2>Categoria: ${cat}</h2><p>Na ordem abaixo, cada um fala <b>uma palavra</b> de dica, em voz alta. Façam 2 voltas.</p><p>${list.map((id,i)=>(i+1)+'. '+chip(id)).join(' ')}</p><button id="go">Todos falaram: votar</button>`);
+    list.forEach(id=>setView(id,{k:'wait',seq:++seq,title:id===imp?'🕵️ Você é o IMPOSTOR':'Palavra: '+word,text:id===imp?'Categoria: '+cat+'. Finja que sabe!':'Não deixe ninguém ver a tela.'}));
+    let go=false;$('#go').onclick=()=>go=true;
+    while(!go)await sleep(200);
+    screen('<h2>Quem é o impostor? Votem no celular!</h2>');
+    const res=await ask(list,id=>({k:'choice',title:'Quem é o impostor?',options:list.filter(o=>o!==id).map(o=>P(o).name)}),45);
+    const tally={};
+    for(const id in res){const target=list.filter(o=>o!==id)[res[id].v];if(!target)continue;tally[target]=(tally[target]||0)+1;if(target===imp&&id!==imp)add(id,100)}
+    const top=Math.max(0,...Object.values(tally)),leaders=Object.keys(tally).filter(k=>tally[k]===top);
+    let caught=leaders.length===1&&leaders[0]===imp;
+    if(caught){
+      screen(`<h2>Pegaram ${chip(imp)}!</h2><p>Última chance: o impostor tenta adivinhar a palavra.</p>`);
+      const opts=shuffle([word,...shuffle(WORDS.filter(w=>w[0]===cat&&w[1]!==word).map(w=>w[1])).slice(0,3)]);
+      const g=await ask([imp],{k:'choice',title:'Qual era a palavra?',options:opts},25);
+      if(g[imp]&&opts[g[imp].v]===word){add(imp,100);caught=false}
+    }else add(imp,200);
+    screen(`<h1>${caught?'O grupo venceu!':'O impostor venceu!'}</h1><h2>Impostor: ${chip(imp)}</h2><h2>Palavra: ${word}</h2>`);
+    await sleep(8000);
+  }
+
+  /* ---- 2. Melhor resposta ---- */
+  async function best(){
+    for(let r=1;r<=3;r++){
+      const q=draw(PROMPTS),list=ids();
+      screen(`<p>Rodada ${r}/3</p><div class="card">${q}</div><p>Escrevam no celular. É anônimo!</p>`);
+      const res=await ask(list,{k:'text',title:'Sua resposta',text:q},60);
+      const answers=shuffle(Object.keys(res).map(id=>({id,text:String(res[id].v).slice(0,80)})));
+      if(answers.length<2){screen('<h2>Respostas insuficientes</h2>');await sleep(3000);continue}
+      screen(`<div class="card">${q}</div>${answers.map((a,i)=>`<div class="card"><b>${i+1}.</b> ${esc(a.text)}</div>`).join('')}`);
+      const mine=id=>answers.filter(a=>a.id!==id);
+      const votes=await ask(ids(),id=>({k:'choice',title:'Vote na melhor',options:mine(id).map(a=>a.text)}),45);
+      for(const id in votes){const a=mine(id)[votes[id].v];if(a){a.n=(a.n||0)+1;add(a.id,50)}}
+      screen(`<div class="card">${q}</div>${answers.sort((a,b)=>(b.n||0)-(a.n||0)).map(a=>`<div class="card">${esc(a.text)}<br>${P(a.id)?chip(a.id):''} <b>${a.n||0} voto(s)</b></div>`).join('')}`);
+      await sleep(9000);
+    }
+  }
+
+  /* ---- 3. Desenho misterioso ---- */
+  async function drawing(){
+    const order=shuffle(ids()).slice(0,5),norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+    for(const artist of order){
+      if(!conns[artist])continue;
+      const word=draw(DRAWINGS),others=ids().filter(i=>i!==artist);
+      screen(`<p>Desenhando: ${chip(artist)}</p><canvas width="600" height="600"></canvas><p id="hits">${'_ '.repeat(word.length)}</p>`);
+      const c=app.querySelector('canvas'),x=c.getContext('2d');x.lineWidth=7;x.lineCap='round';
+      const hits=[];
+      await ask([artist,...others],id=>id===artist?{k:'draw',title:'Desenhe: '+word}:{k:'text',multi:true,title:'O que é o desenho?'},75,{
+        onDraw(m){
+          if(m.t==='clear')x.clearRect(0,0,600,600);
+          if(m.t==='d'){const s=m.s;x.beginPath();x.moveTo(s[0]*600,s[1]*600);x.lineTo(s[2]*600,s[3]*600);x.stroke()}
+        },
+        onAnswer(id,v,t){
+          if(id===artist||hits.includes(id)||norm(String(v))!==norm(word))return;
+          hits.push(id);add(id,speed(t,75));add(artist,30);
+          setView(id,{...views[id],done:true});
+          $('#hits').innerHTML='Acertaram: '+hits.map(chip).join('');
+        },
+        until:()=>{const o=others.filter(i=>conns[i]);return o.length&&o.every(i=>hits.includes(i))}
+      });
+      screen(`<h1>Era: ${word}</h1><p>${hits.map(chip).join('')||'Ninguém acertou 😅'}</p>`);
+      await sleep(5000);
+    }
+  }
+
+  /* ---- perguntas de múltipla escolha ---- */
+  async function question(head,options,right,secs){
+    const colors=['#d62839','#2b6cb0','#b7791f','#6b46c1'];
+    screen(`${head}<div class="grid">${options.map((o,i)=>`<div class="card" style="background:${colors[i]};color:#fff">${o}</div>`).join('')}</div>`);
+    const res=await ask(ids(),{k:'choice',options:options.map((label,i)=>({label,color:colors[i]}))},secs);
+    const ok=Object.keys(res).filter(id=>res[id].v===right).sort((a,b)=>res[a].t-res[b].t);
+    ok.forEach(id=>add(id,speed(res[id].t,secs)));
+    screen(`<h2>Resposta: ${options[right]}</h2><p>${ok.map(chip).join('')||'Ninguém acertou!'}</p>`);
+    await sleep(4000);
+  }
+  /* ---- 4. Quiz ---- */
+  async function quiz(){
+    for(let r=1;r<=8;r++){
+      const [q,right,...wrong]=draw(QUIZ),o=shuffle([right,...wrong]);
+      await question(`<p>Pergunta ${r}/8</p><div class="card">${q}</div>`,o,o.indexOf(right),15);
+    }
+  }
+  /* ---- 5. Memória ---- */
+  async function memory(){
+    const pool=['🎅','🎄','🎁','⛄','🦌','🔔','⭐','🍗','🧦','🕯️'];
+    for(let r=1;r<=4;r++){
+      const kinds=shuffle(pool).slice(0,3+(r>2)),counts=kinds.map(()=>2+(Math.random()*4|0));
+      const items=shuffle(kinds.flatMap((k,i)=>Array(counts[i]).fill(k)));
+      screen(`<p>Rodada ${r}/4: memorize!</p><div class="big" style="font-size:9vmin">${items.join(' ')}</div>`);
+      idle('Memorize a TV! 👀');
+      await sleep(7000-r*700);
+      const i=Math.random()*kinds.length|0,n=counts[i];
+      const low=Math.max(0,n-(Math.random()*4|0)),o=[0,1,2,3].map(d=>String(low+d));
+      await question(`<h2>Quantos ${kinds[i]} apareceram?</h2>`,o,o.indexOf(String(n)),12);
+    }
+  }
+  /* ---- 6. Caça às cores ---- */
+  async function colors(){
+    const C=[['VERMELHO','#e53e3e'],['AZUL','#3182ce'],['VERDE','#38a169'],['AMARELO','#ecc94b']];
+    for(let r=1;r<=8;r++){
+      const [word,ink]=shuffle(C),byWord=r>4&&Math.random()<.5,target=byWord?word:ink;
+      screen(`<p>Rodada ${r}/8</p><h2>Toque na cor ${byWord?'ESCRITA na palavra':'da TINTA'}</h2><div class="card big" style="color:${ink[1]};background:#111">${word[0]}</div>`);
+      const opts=shuffle(C);
+      const res=await ask(ids(),{k:'choice',options:opts.map(c=>({label:' ',color:c[1]}))},6);
+      const ok=Object.keys(res).filter(id=>opts[res[id].v]===target).sort((a,b)=>res[a].t-res[b].t);
+      ok.forEach(id=>add(id,speed(res[id].t,6)));
+      screen(`<h2>Era ${target[0]}</h2><p>${ok.map(chip).join('')||'Todo mundo caiu!'}</p>`);
+      await sleep(2500);
+    }
+  }
+  /* ---- 7. Mash Button: cabo de guerra ---- */
+  async function mash(){
+    for(let r=1;r<=3;r++){
+      screen(`<h2>Cabo de guerra ${r}/3</h2><div class="big" id="cd">3</div>`);idle('Prepare o dedo! 👆');
+      for(let i=3;i>0;i--){$('#cd').textContent=i;await sleep(1000)}
+      screen('<h1>APERTEM! 🛷</h1><div class="bar"><div class="t0" id="a" style="width:50%"></div><div class="t1" style="flex:1"></div></div>');
+      const list=ids(),n={};
+      const power=t=>{const l=list.filter(i=>P(i).team===t);return l.length?l.reduce((s,i)=>s+(n[i]||0),0)/l.length:0};
+      await ask(list,{k:'mash'},10,{
+        onAnswer(id,v){n[id]=Math.min(200,+v||0);const a=power(0),b=power(1);$('#a').style.width=Math.max(5,Math.min(95,50+(a-b)*3))+'%'},
+        until:()=>false
+      });
+      const a=power(0),b=power(1),w=a===b?-1:a>b?0:1;
+      list.filter(i=>P(i).team===w).forEach(i=>add(i,60));
+      const mvp=list.sort((x,y)=>(n[y]||0)-(n[x]||0))[0];if(mvp&&n[mvp])add(mvp,30);
+      screen(`<h1>${w<0?'Empate!':w?'🔵 Time Azul venceu!':'🔴 Time Vermelho venceu!'}</h1>${mvp?`<h2>Dedo mais rápido: ${chip(mvp)} (${n[mvp]||0})</h2>`:''}`);
+      await sleep(5000);
+    }
+  }
+  /* ---- 8. Não aperte! ---- */
+  async function dont(){
+    const signals=[['APERTE!',1,'#38a169'],['APERTE!',1,'#38a169'],['APERTE!',1,'#e53e3e'],['AGORA!',1,'#38a169'],['NÃO APERTE!',0,'#e53e3e'],['NÃO APERTE!',0,'#38a169'],['APERTA NÃO!',0,'#3182ce'],['APERTE... depois',0,'#38a169']];
+    for(let r=1;r<=10;r++){
+      screen(`<p>Rodada ${r}/10</p><div class="big">…</div>`);idle('Atenção… 👀');
+      await sleep(1500+Math.random()*2500);
+      const [text,should,color]=rnd(signals);
+      screen(`<div class="card big" style="background:${color};color:#fff">${text}</div>`);
+      const list=ids();
+      const res=await ask(list,{k:'press',label:'🔘'},3,{until:()=>false,onAnswer(id,v,t,res){if(!res[id])res[id]={t}}});
+      const pressed=Object.keys(res).sort((a,b)=>res[a].t-res[b].t);
+      if(should)pressed.forEach((id,i)=>add(id,Math.max(20,60-i*10)));
+      else{pressed.forEach(id=>add(id,-40));list.filter(i=>!res[i]).forEach(i=>add(i,20))}
+      screen(`<h2>${should?'Mais rápidos':pressed.length?'Caíram na pegadinha 😂':'Ninguém caiu!'}</h2><p>${pressed.map(chip).join('')}</p>`);
+      await sleep(2500);
+    }
+  }
+
+  const GAMES=[
+    ['🕵️ Quem é o impostor?',impostor,3,'Todos recebem a mesma palavra, menos um. Deem dicas em voz alta e descubram quem está fingindo.'],
+    ['💬 Melhor resposta',best,3,'Responda ao cenário no celular. Depois todos votam, sem saber de quem é cada resposta.'],
+    ['🎨 Desenho misterioso',drawing,2,'Um desenha no celular, os outros chutam. Quem acerta antes ganha mais.'],
+    ['⚡ Quiz de velocidade',quiz,1,'Acerte rápido! Quanto antes, mais pontos.'],
+    ['🧠 Memória relâmpago',memory,1,'Olhe bem a TV. Depois responda o que viu.'],
+    ['🌈 Caça às cores',colors,1,'Toque na cor certa no celular. Cuidado: a palavra engana!'],
+    ['👆 Mash Button',mash,2,'Cabo de guerra: aperte o mais rápido que puder!'],
+    ['🚫 Não aperte!',dont,1,'Só aperte quando a TV mandar. Errou, perde pontos.']
+  ];
+}
+
+/* ================= CONTEÚDO (edite à vontade) ================= */
+const WORDS=[['Comida de Natal','Peru'],['Comida de Natal','Panetone'],['Comida de Natal','Rabanada'],['Comida de Natal','Farofa'],['Comida de Natal','Pernil'],['Comida de Natal','Salpicão'],
+['Lugar','Praia'],['Lugar','Shopping'],['Lugar','Hospital'],['Lugar','Escola'],['Lugar','Aeroporto'],['Lugar','Igreja'],
+['Animal','Rena'],['Animal','Cachorro'],['Animal','Galinha'],['Animal','Macaco'],['Animal','Tubarão'],
+['Objeto','Pisca-pisca'],['Objeto','Controle remoto'],['Objeto','Ventilador'],['Objeto','Chinelo'],['Objeto','Geladeira']];
+const PROMPTS=['O pior presente de amigo secreto possível é…','O Papai Noel atrasou porque…','O verdadeiro ingrediente secreto da ceia é…','A frase que ninguém quer ouvir na ceia:','Uma nova tradição de Natal que deveria existir:','Se o peru pudesse falar, ele diria…','O motivo real de a uva-passa estar no arroz:','O tio do pavê foi preso no zoológico por…','O nome de um filme sobre esta família:','A pior coisa para gritar à meia-noite:','O Papai Noel postou uma reclamação. Ela dizia…','Um app que ninguém deveria criar:'];
+const DRAWINGS=['árvore','boneco de neve','presente','rena','peru','sino','estrela','vela','meia','trenó','chaminé','panetone','pizza','guitarra','cachorro','bicicleta','avião','óculos','elefante','guarda-chuva','foguete','abacaxi'];
+// [pergunta, resposta certa, 3 erradas]
+const QUIZ=[
+['Em que dia se comemora o Dia de Reis?','6 de janeiro','1 de janeiro','26 de dezembro','2 de fevereiro'],
+['Quantas renas puxam o trenó, contando o Rudolph?','9','6','8','12'],
+['Qual país deu origem ao panetone?','Itália','França','Portugal','Alemanha'],
+['Segundo a tradição cristã, onde Jesus nasceu?','Belém','Nazaré','Jerusalém','Roma'],
+['Quantos presentes os Reis Magos costumam ser representados levando?','3','2','4','7'],
+['Qual é o maior planeta do Sistema Solar?','Júpiter','Saturno','Netuno','Terra'],
+['Qual é a capital da Austrália?','Camberra','Sydney','Melbourne','Perth'],
+['Quantos lados tem um hexágono?','6','5','7','8'],
+['Qual animal é o mais rápido em terra?','Guepardo','Leão','Cavalo','Avestruz'],
+['Em que ano o Brasil ganhou o penta?','2002','1994','1998','2006'],
+['Qual destes é um mamífero?','Golfinho','Tubarão','Pinguim','Jacaré'],
+['Quem pintou a Mona Lisa?','Leonardo da Vinci','Michelangelo','Picasso','Van Gogh'],
+['Quantos minutos há em um dia?','1440','1240','1600','2400'],
+['Qual é o símbolo químico do ouro?','Au','Ag','Or','Ou'],
+['Qual o maior oceano?','Pacífico','Atlântico','Índico','Ártico'],
+['De que é feita a rabanada, principalmente?','Pão','Arroz','Milho','Batata']];
+
+room?phone():host();
+</script>
+</body>
+</html>
