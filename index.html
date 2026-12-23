@@ -115,6 +115,17 @@ button.orb:active{transform:translateY(12px);box-shadow:0 4px 0 #5c0601}
 .status{width:110px;height:110px;border-radius:50%;background:var(--green);display:grid;place-items:center;font-size:64px;animation:pop .4s cubic-bezier(.2,1.6,.4,1);margin-top:8vh}
 @media (orientation:portrait){.lobby{grid-template-columns:1fr}.games{grid-template-columns:repeat(2,1fr)}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important}#snow{display:none}}
+
+/* trilha sonora */
+.music-dock{position:fixed;left:14px;bottom:14px;z-index:12;display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid rgba(255,255,255,.22);border-radius:16px;background:rgba(8,18,54,.82);backdrop-filter:blur(12px);box-shadow:0 8px 26px rgba(0,0,0,.3);font-size:14px}
+.music-dock button{font-size:14px;padding:.55em .9em;border-radius:12px;box-shadow:0 3px 0 rgba(0,0,0,.3)}
+.music-dock button.active{background:#087f5b}
+.music-volume{display:flex;align-items:center;gap:6px;font-size:12px;opacity:.9}
+.music-volume input{width:88px;height:20px;padding:0;margin:0;accent-color:#ffd166;background:transparent;box-shadow:none;cursor:pointer}
+.music-scene{font-size:12px;opacity:.72;white-space:nowrap}
+body.phone .music-dock{display:none}
+@media (max-width:650px){.music-dock{left:8px;bottom:8px;gap:7px;padding:7px 9px}.music-volume input{width:62px}.music-scene{display:none}}
+
 </style>
 </head>
 <body>
@@ -123,6 +134,11 @@ button.orb:active{transform:translateY(12px);box-shadow:0 4px 0 #5c0601}
 <div id="timer"></div>
 <div id="app"></div>
 <div id="toast" role="status"></div>
+<div id="music-dock" class="music-dock" aria-label="Controles de música">
+  <button id="music-toggle" type="button" aria-pressed="false">♫ Ativar música</button>
+  <label class="music-volume">Volume <input id="music-volume" type="range" min="0" max="0.8" step="0.01" value="0.42" aria-label="Volume da música"></label>
+  <span id="music-scene" class="music-scene">Trilha do menu</span>
+</div>
 <script>
 /* ================= ILUSTRAÇÕES ================= */
 const svg=(b,vb='0 0 100 100')=>`<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg">${b}</svg>`;
@@ -172,6 +188,127 @@ let actx;
 function beep(freqs,dur=.12,type='triangle'){
   try{actx??=new AudioContext();actx.resume();freqs.forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime+i*dur;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+dur*1.8);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+dur*2)})}catch{}
 }
+/* ================= TRILHA SONORA ORIGINAL =================
+   A música é sintetizada no próprio navegador: não depende de MP3,
+   streaming ou arquivos externos. O botão é necessário por causa do
+   bloqueio de áudio automático dos navegadores móveis.
+*/
+let musicEnabled=false, musicScene='menu', musicGain=null, musicTimer=null;
+let musicStep=0, musicNext=0, musicVolume=.42;
+const musicTracks={
+  menu:{bpm:92, chords:[{root:55,notes:[55,59,62]},{root:50,notes:[50,54,57]},{root:52,notes:[52,55,59]},{root:48,notes:[48,52,55]}],
+    melody:[67,null,71,null,74,null,71,67,69,null,72,null,76,74,72,null,67,null,71,74,76,null,79,76,74,null,71,69,null,67,64,null]},
+  game:{bpm:140, chords:[{root:55,notes:[55,59,62]},{root:50,notes:[50,54,57]},{root:52,notes:[52,55,59]},{root:48,notes:[48,52,55]}],
+    melody:[74,74,79,null,76,74,71,null,74,76,79,83,81,79,76,null,74,74,79,null,83,81,79,76,74,76,79,83,86,83,81,null]}
+};
+const midiHz=n=>440*Math.pow(2,(n-69)/12);
+function ensureMusicAudio(){
+  const Ctx=window.AudioContext||window.webkitAudioContext;
+  if(!Ctx)return false;
+  try{
+    actx??=new Ctx();
+    if(!musicGain){musicGain=actx.createGain();musicGain.gain.value=0;musicGain.connect(actx.destination)}
+    return true;
+  }catch{return false}
+}
+function musicVoice(freq,time,duration,wave='triangle',level=.05,attack=.015,filterHz=null){
+  if(!actx||!musicGain)return;
+  const osc=actx.createOscillator(),gain=actx.createGain();
+  let target=gain;
+  if(filterHz){const filter=actx.createBiquadFilter();filter.type='lowpass';filter.frequency.setValueAtTime(filterHz,time);osc.connect(filter);filter.connect(gain)}else osc.connect(gain);
+  osc.type=wave;osc.frequency.setValueAtTime(freq,time);
+  gain.gain.setValueAtTime(.0001,time);
+  gain.gain.linearRampToValueAtTime(Math.max(.0002,level),time+attack);
+  gain.gain.exponentialRampToValueAtTime(.0001,time+Math.max(attack+.02,duration));
+  gain.connect(musicGain);osc.start(time);osc.stop(time+duration+.04);
+}
+function musicBell(midi,time,level=.045){
+  const f=midiHz(midi);
+  musicVoice(f,time,.72,'sine',level,.004,5200);
+  musicVoice(f*2.01,time,.34,'sine',level*.24,.003,6500);
+}
+function musicKick(time,level=.08){
+  if(!actx||!musicGain)return;
+  const o=actx.createOscillator(),g=actx.createGain();o.type='sine';
+  o.frequency.setValueAtTime(118,time);o.frequency.exponentialRampToValueAtTime(43,time+.16);
+  g.gain.setValueAtTime(level,time);g.gain.exponentialRampToValueAtTime(.0001,time+.2);
+  o.connect(g).connect(musicGain);o.start(time);o.stop(time+.22);
+}
+function scheduleMusicStep(track,step,time){
+  const bar=Math.floor(step/8),within=step%8,chord=track.chords[bar%track.chords.length];
+  const isGame=musicScene==='game';
+  if(within===0){
+    chord.notes.forEach((n,i)=>musicVoice(midiHz(n),time,isGame?.95:2.35,'sawtooth',isGame?.014:.009,isGame?.09:.22,isGame?1050:720));
+    musicVoice(midiHz(chord.root-12),time,isGame?.55:1.5,'triangle',isGame?.07:.045,.025,420);
+    if(!isGame)musicBell(chord.notes[2]+12,time+.015,.025);
+  }
+  if(isGame){
+    if(within%2===0){
+      const bass=(within===0||within===4)?chord.root-12:chord.root-5;
+      musicVoice(midiHz(bass),time,.25,'triangle',.075,.008,520);
+      if(within===0||within===4)musicKick(time,.075);
+      else musicKick(time,.032);
+    }
+    if(within===2||within===6)musicVoice(midiHz(chord.root+7),time,.16,'triangle',.035,.006,700);
+    const arp=chord.notes[(within*2)%3]+12;
+    if(within%2===1)musicVoice(midiHz(arp),time,.19,'triangle',.027,.008,1800);
+  }else{
+    if(within===0||within===4)musicVoice(midiHz(chord.root-12),time,.7,'triangle',.045,.04,500);
+    if(within===2||within===6){const arp=chord.notes[(within/2)%3]+12;musicVoice(midiHz(arp),time,.38,'triangle',.023,.025,1600)}
+  }
+  const melody=track.melody[step];
+  if(melody){
+    musicVoice(midiHz(melody),time,isGame?.28:.48,'triangle',isGame?.052:.038,.012,isGame?2400:1900);
+    if((isGame&&within%4===0)||(!isGame&&within===4))musicBell(melody+12,time+.025,isGame?.035:.024);
+  }
+  if(isGame&&within===7)musicBell(chord.notes[1]+12,time+.03,.018);
+}
+function musicTick(){
+  if(!musicEnabled||!actx)return;
+  const track=musicTracks[musicScene],stepLength=60/track.bpm/2;
+  while(musicNext<actx.currentTime+.18){
+    scheduleMusicStep(track,musicStep,musicNext);
+    musicNext+=stepLength;musicStep=(musicStep+1)%32;
+  }
+}
+function updateMusicUI(){
+  const b=document.getElementById('music-toggle'),scene=document.getElementById('music-scene');
+  if(b){b.textContent=musicEnabled?'♫ Música ligada':'♫ Ativar música';b.classList.toggle('active',musicEnabled);b.setAttribute('aria-pressed',String(musicEnabled))}
+  if(scene)scene.textContent=musicScene==='menu'?'Trilha do menu':'Trilha dos jogos';
+}
+function startMusic(){
+  if(!ensureMusicAudio()){const b=document.getElementById('music-toggle');if(b)b.textContent='Áudio indisponível';return}
+  musicEnabled=true;actx.resume();
+  musicGain.gain.cancelScheduledValues(actx.currentTime);
+  musicGain.gain.setValueAtTime(musicGain.gain.value,actx.currentTime);
+  musicGain.gain.linearRampToValueAtTime(musicVolume,actx.currentTime+.7);
+  clearInterval(musicTimer);musicStep=0;musicNext=actx.currentTime+.08;
+  musicTick();musicTimer=setInterval(musicTick,35);updateMusicUI();
+}
+function stopMusic(){
+  musicEnabled=false;
+  if(actx&&musicGain){musicGain.gain.cancelScheduledValues(actx.currentTime);musicGain.gain.setTargetAtTime(0,actx.currentTime,.08)}
+  clearInterval(musicTimer);musicTimer=null;updateMusicUI();
+}
+function setMusicScene(scene){
+  if(scene!=='menu'&&scene!=='game')return;
+  if(musicScene===scene)return;
+  musicScene=scene;updateMusicUI();
+  if(musicEnabled&&actx){
+    musicGain.gain.cancelScheduledValues(actx.currentTime);
+    musicGain.gain.setTargetAtTime(musicVolume*.12,actx.currentTime,.04);
+    clearInterval(musicTimer);musicStep=0;musicNext=actx.currentTime+.16;
+    musicTimer=setInterval(musicTick,35);
+    setTimeout(()=>{if(musicEnabled&&musicGain&&actx){musicGain.gain.cancelScheduledValues(actx.currentTime);musicGain.gain.setTargetAtTime(musicVolume,actx.currentTime,.3)}},180);
+  }
+}
+function initMusicControls(){
+  const toggle=document.getElementById('music-toggle'),volume=document.getElementById('music-volume');
+  if(!toggle||!volume)return;
+  volume.addEventListener('input',()=>{musicVolume=Number(volume.value);if(musicEnabled&&actx&&musicGain)musicGain.gain.setTargetAtTime(musicVolume,actx.currentTime,.06)});
+  toggle.addEventListener('click',()=>musicEnabled?stopMusic():startMusic());
+  updateMusicUI();
+}
 function confetti(n=90){
   const cols=['#ef476f','#ffd166','#06d6a0','#3a86ff','#fff'];
   for(let i=0;i<n;i++){const d=document.createElement('div');d.className='confetti';d.style.cssText=`left:${Math.random()*100}vw;background:${cols[i%5]};animation-duration:${2+Math.random()*2}s;animation-delay:${Math.random()*.8}s`;document.body.append(d);setTimeout(()=>d.remove(),5000)}
@@ -212,22 +349,26 @@ function stroke(x,s){x.strokeStyle=s[4];x.lineWidth=s[5];x.lineCap='round';x.beg
 function phone(){
   document.body.classList.add('phone');
   let me=load('me',null)||{id:Math.random().toString(36).slice(2,10),name:''};
-  let peer,conn,view,lastSeq=-1,joined=false,retry;
+  let peer,conn,view,lastSeq=-1,joined=false,retry,heard=0;
   const send=m=>conn&&conn.open&&conn.send(m);
   function connect(){
-    clearTimeout(retry);if(peer)peer.destroy();lastSeq=-1;
+    clearTimeout(retry);conn=null;if(peer)peer.destroy();lastSeq=-1;
     show('<div class="hero">'+HAT+'</div><h2>Conectando…</h2><p>Se demorar, confira se está no mesmo Wi-Fi do tablet.</p>');
     const mine=peer=new Peer(PEER_OPTS);
     const again=()=>{if(mine!==peer)return;clearTimeout(retry);retry=setTimeout(connect,2000)};
-    retry=setTimeout(connect,9000);
+    retry=setTimeout(connect,12000);
     mine.on('open',()=>{
       conn=mine.connect(PREFIX+room,{reliable:true,serialization:'json'});
-      conn.on('open',()=>{clearTimeout(retry);send({t:'join',id:me.id,name:me.name})});
-      conn.on('data',m=>{if(m.t==='view'){view=m;render()}if(m.t==='full')show('<h2>Sala cheia (10 jogadores)</h2>')});
+      conn.on('open',()=>{clearTimeout(retry);heard=Date.now();send({t:'join',id:me.id,name:me.name})});
+      conn.on('data',m=>{heard=Date.now();if(m.t==='view'){view=m;render()}if(m.t==='full')show('<h2>Sala cheia (10 jogadores)</h2>')});
       conn.on('close',again);
     });
-    mine.on('error',again);
+    // falha no servidor de pareamento não derruba uma ligação que ainda funciona
+    mine.on('error',()=>{if(!(conn&&conn.open))again()});
+    mine.on('disconnected',()=>setTimeout(()=>mine===peer&&!mine.destroyed&&mine.reconnect(),2000));
   }
+  // a TV manda um sinal a cada 3 s; sem sinal por 12 s, a ligação morreu em silêncio
+  setInterval(()=>{if(document.hidden){heard=Date.now();return}if(conn&&conn.open&&Date.now()-heard>12000)connect()},3000);
   const answer=v=>send({t:'a',seq:view.seq,v});
   const head=v=>chipHtml(me.name,v.color)+(v.unit?`<h3>${esc(v.unit)}</h3>`:'');
   function done(){beep([660,880]);show(head(view)+'<div class="status">✓</div><h2>Enviado!</h2><p>Olhe para a TV</p>')}
@@ -283,13 +424,14 @@ function phone(){
   }
   show(`<div class="hero">${HAT}</div><h1>Festa de Natal</h1><form class="panel"><input id="n" maxlength="12" placeholder="Seu nome" value="${esc(me.name)}" autocomplete="off"><button class="b-green">Entrar na festa</button></form>`);
   app.querySelector('form').onsubmit=e=>{e.preventDefault();const n=$('#n').value.trim();if(!n)return;me.name=n;save('me',me);joined=true;wake();beep([523,784]);connect()};
-  document.addEventListener('visibilitychange',()=>{if(joined&&!document.hidden&&!(conn&&conn.open))connect()});
+  document.addEventListener('visibilitychange',()=>{if(joined&&!document.hidden){heard=Date.now();if(!(conn&&conn.open))connect()}});
 }
 
 /* ================= TV (TABLET) ================= */
 const UNIT_COLORS=['#e63946','#1d6fe0','#2a9d3f','#f77f00','#8338ec','#e5398b','#0096a7','#a0522d','#6a7b16','#4b5d8c'];
 const UNIT_NAMES=['Vermelho','Azul','Verde','Laranja','Roxo','Rosa','Ciano','Marrom','Oliva','Cinza'];
 function host(){
+  initMusicControls();
   const code=load('code',null)||Math.random().toString(36).slice(2,7);save('code',code);
   const players=load('players2',{}); // id -> {name,u,score}
   const cfg=load('cfg',{mode:'team',pick:'manual'});
@@ -327,9 +469,12 @@ function host(){
   const toast=t=>{const e=$('#toast');e.textContent=t;e.className='show';clearTimeout(e.t);e.t=setTimeout(()=>e.className='',2800)};
 
   const peer=new Peer(PREFIX+code,PEER_OPTS);
-  peer.on('open',()=>{const first=!ready;ready=true;if(first)menu()});
+  peer.on('open',()=>{const first=!ready;ready=true;save('busy',0);if(first)menu()});
   peer.on('disconnected',()=>setTimeout(()=>!peer.destroyed&&peer.reconnect(),2000));
-  peer.on('error',e=>{if(!ready){show(`<h2>Erro de conexão (${esc(e.type)})</h2><p>Tentando de novo…</p>`);setTimeout(()=>location.reload(),4000)}});
+  peer.on('error',e=>{if(!ready){
+    // código ocupado: tenta 3 vezes e depois cria uma sala nova
+    if(e.type==='unavailable-id'){const n=load('busy',0)+1;save('busy',n>3?0:n);if(n>3)save('code',null)}
+    show(`<h2>Erro de conexão (${esc(e.type)})</h2><p>Tentando de novo…</p>`);setTimeout(()=>location.reload(),4000)}});
   peer.on('connection',c=>{
     let pid=null;
     c.on('data',m=>{
@@ -337,12 +482,13 @@ function host(){
         const fresh=!players[m.id],back=!conns[m.id];
         if(back&&ids().length>=10){c.send({t:'full'});return}
         if(fresh)players[m.id]={u:freeUnit(m.id),score:0};
-        pid=m.id;players[pid].name=String(m.name).slice(0,12);conns[pid]=c;persist();push(pid);
+        pid=m.id;if(conns[pid]&&conns[pid]!==c)conns[pid].close();players[pid].name=String(m.name).slice(0,12);conns[pid]=c;persist();push(pid);
         if(inMenu){refresh();beep([587,880],.09)}
       }else if(pid&&cur&&cur.seq[pid]===m.seq)cur.on(pid,m);
     });
     c.on('close',()=>{if(conns[pid]===c){delete conns[pid];if(inMenu)refresh()}});
   });
+  setInterval(()=>ids().forEach(id=>conns[id].send({t:'ping'})),3000);
   show('<div class="hero">'+HAT+'</div><h2>Abrindo a sala…</h2>');
 
   /* ---- ferramentas ---- */
@@ -381,7 +527,7 @@ function host(){
     return{rows,html:`<div class="score">${rows.map((r,i)=>`<div class="col"><span>${i===0&&r.s>0?'👑<br>':''}${esc(r.n)}</span><span class="gold">${r.s}</span><div style="--c:${r.c};--h:${Math.max(3,r.s/max*55)}%"></div>${r.m?`<small>${esc(r.m)}</small>`:''}</div>`).join('')}</div>`};
   }
   function champion(){
-    gen++;inMenu=false;clock();
+    gen++;inMenu=false;clock();setMusicScene('game');
     const {rows}=board(),top=rows[0]?.s??0,win=rows.filter(r=>r.s===top).map(r=>r.n);
     screen(`<div class="hero">${HAT}</div><h3>Grande campeão da noite</h3><div class="huge gold">${esc(win.join(' e ')||'-')}</div>${board().html}`);
     confetti(220);beep([523,659,784,1047,784,1047],.16);
@@ -390,7 +536,7 @@ function host(){
   /* ---- menu ---- */
   const MODES=[['solo','Individual'],['duo','Duplas'],['team','Equipes']],PICKS=[['manual','A gente escolhe'],['random','Aleatório']];
   function menu(){
-    gen++;cur=null;inMenu=true;clock();
+    gen++;cur=null;inMenu=true;clock();setMusicScene('menu');
     idle('Aguardando o próximo jogo 🎁');
     const url=location.href.split('?')[0]+'?s='+code;
     show(`<div class="title">${HAT}<h1>Festa de Natal</h1></div>
@@ -437,7 +583,7 @@ function host(){
   async function roll(){
     const ok=GAMES.filter(g=>!blocked(g));
     if(!ok.length)return toast('Faltam jogadores para começar');
-    bag=bag.filter(g=>ok.includes(g));if(!bag.length)bag=shuffle(ok);
+    bag=bag.filter(g=>ok.includes(g));if(!bag.length)bag=shuffle(ok);setMusicScene('game');
     const game=bag.pop(),mine=++gen;inMenu=false;
     const cards=[...app.querySelectorAll('[data-g]')],playable=ok.map(g=>GAMES.indexOf(g));
     const seqs=Array.from({length:18},(_,i)=>playable[i%playable.length]);seqs.push(GAMES.indexOf(game));
@@ -449,7 +595,7 @@ function host(){
   }
   async function run(game){
     const why=blocked(game);if(why)return toast(why);
-    gen++;inMenu=false;
+    gen++;inMenu=false;setMusicScene('game');
     try{
       const help=typeof game.help==='function'?game.help():game.help;
       screen(`<div class="hero">${ICONS[game.key]}</div><h1>${game.name}</h1><div class="card">${help}</div>`);
