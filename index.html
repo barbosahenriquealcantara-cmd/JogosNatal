@@ -145,6 +145,15 @@ body:not(.phone) .lobby{gap:1.8vmin}body:not(.phone) .title svg{width:6vmin;heig
 body.phone .music-dock{display:none}
 @media (max-width:650px){.music-dock{left:8px;bottom:8px;gap:7px;padding:7px 9px}.music-volume input{width:62px}.music-scene{display:none}}
 
+/* menu compacto: 20 jogos em 3 linhas */
+@media (orientation:landscape){
+ body:not(.phone) .lobby{width:min(100%,1500px)}
+ .games{grid-template-columns:repeat(7,minmax(0,1fr));gap:1.1vmin}
+ .game{padding:.8vmin .4vmin;gap:.3vmin;font-size:clamp(12px,1.7vmin,20px);line-height:1.15}
+ .game svg,.game[data-g="6"] svg{width:5.8vmin;height:5.8vmin;min-width:34px;min-height:34px}
+ .game[data-g="6"] svg{width:100%;max-width:11vmin}
+ .opts{gap:1.1vmin}.seg button{padding:.3em}
+}
 </style>
 </head>
 <body>
@@ -205,6 +214,18 @@ const ICONS={
  statue:svg(p('M50 4 62 16 90 30 82 70 62 96H32L14 66l8-40 16-10Z','#bde8ff')+c(50,32,13,'#fff')+l('M50 46v24M50 54 30 40M50 54l22-12M50 70 36 88M50 70l16 16','#14213d',6)+c(45,30,2,'#14213d')+c(55,30,2,'#14213d')),
 
  boss:svg(p('M24 40 10 8l28 18ZM76 40 90 8 62 26Z','#e0f2fe')+c(50,56,36,'#7c3aed')+l('M28 40l17 9M72 40 55 49','#14213d',6)+c(38,54,5,'#fff')+c(62,54,5,'#fff')+p('M30 72q20-16 40 0Z','#14213d')+p('M38 67l5 8 5-10ZM53 65l5 10 5-8Z','#fff')),
+ locked:svg(`<text x="50" y="74" font-size="76" font-weight="700" text-anchor="middle" fill="#fff">?</text>`+
+  ['M6 14 94 86','M94 14 6 86'].map(d=>p(d,'none','stroke="#cbd5e1" stroke-width="9" stroke-linecap="round" stroke-dasharray="7 11"')).join('')+
+  [[16,22],[84,22],[50,56]].map(([x,y])=>l(`M${x-7} ${y}v-6a7 7 0 0 1 14 0v6`,'#e2e8f0',4)+r(x-11,y,22,18,'#ffc43d',4)+c(x,y+8,3,'#14213d')).join('')),
+ potato:svg(r(18,44,58,44,'#ef476f')+r(14,34,66,16,'#d63a60')+r(41,34,12,54,'#ffd166',0)+l('M60 34q4-22 22-18','#fff',5)+c(85,16,10,'#fb8500')+c(85,16,4,'#fff1b8')),
+ stopwatch:svg(r(42,4,16,14,'#ffd166')+c(50,56,38,'#fff')+l('M50 56V32M50 56l18 10','#14213d',7)+c(50,56,6,'#ef476f')),
+ maestro:svg(l('M16 86 74 22','#fff',7)+c(17,85,10,'#c68642')+c(30,30,9,'#ffd166')+l('M38 30V8l14 6','#ffd166')+c(70,72,9,'#ffd166')+l('M78 72V50l14 6','#ffd166')),
+ who:svg(c(30,36,16,'#f4c29b')+p('M6 88c0-44 48-44 48 0Z','#ef476f')+c(70,36,16,'#c68642')+p('M46 88c0-44 48-44 48 0Z','#06d6a0')),
+ mime:svg(c(50,52,38,'#fff')+c(36,44,5,'#14213d')+c(64,44,5,'#14213d')+l('M36 70q14 10 28 0','#ef476f',7)+l('M36 30v26M64 32v24','#14213d',3)),
+ said:svg(p('M10 14h80v56H52L30 90V70H10Z','#fff')+l('M38 34c0-14 24-14 24-2 0 8-12 8-12 18','#3a86ff',8)+c(50,61,5,'#3a86ff')),
+ saying:svg(r(14,12,72,76,'#fff8e7',8)+l('M28 32h44M28 50h44M28 68h14','#14213d',6)+l('M52 70h4M64 70h4M76 70h1','#ef476f',7)),
+ tune:svg(p('M50 88 14 52C-2 34 14 10 34 16c8 2 13 8 16 14 3-6 8-12 16-14 20-6 36 18 20 36Z','#ff8fa3')+l('M28 50h12l6-14 10 28 6-14h12','#fff',6)),
+ bell:svg(c(50,80,10,'#c9820a')+p('M50 16c-24 0-22 28-28 44-2 6-8 10-10 14h76c-2-4-8-8-10-14-6-16-4-44-28-44Z','#ffc43d')+c(50,14,7,'#c9820a')+l('M36 34c-3 8-3 16-5 24','#fff1b8')+l('M10 30q-6 10 0 20M90 30q6 10 0 20','#fff',4)),
  dont:svg(c(50,54,40,'#8d0801')+c(50,48,40,'#ef233c')+r(44,20,12,36,'#fff',6)+c(50,70,7,'#fff'))
 };
 /* ================= SOM, NEVE E CONFETE ================= */
@@ -418,7 +439,7 @@ function phone(){
   function done(){beep([660,880]);show(head(view)+'<div class="status">✓</div><h2>Enviado!</h2><p>Olhe para a TV</p>')}
   function render(){
     const v=view;
-    if(v.seq===lastSeq&&['draw','mash','shake','tilt','freeze','boss'].includes(v.k))return;
+    if(v.seq===lastSeq&&['draw','mash','shake','tilt','freeze','boss','potato','maestro'].includes(v.k))return;
     lastSeq=v.seq;
     if(v.done)return done();
     show(head(v)+(v.title?`<h2>${esc(v.title)}</h2>`:'')+(v.text?`<div class="card">${esc(v.text)}</div>`:'')+(v.k==='wait'?'<div class="hero">'+HAT+'</div>':''));
@@ -495,6 +516,34 @@ function phone(){
         if(spike&&now-spike>400){if(S.shakes-from<3)act('hit','💥');spike=0}
       },80);
     }
+    if(v.k==='potato'){
+      add('<div class="hero">'+ICONS.potato+'</div>');add('<p>Chacoalhe para passar!</p>');
+      const b=add('<button class="b-blue">Sem sensor? Toque aqui</button>'),seq=v.seq;let base=null,iv;
+      const pass=()=>{clearInterval(iv);answer(1);done()};
+      b.hidden=true;b.onpointerdown=pass;setTimeout(()=>{if(!S.motion)b.hidden=false},1500);
+      navigator.vibrate?.([200,100,200]);
+      // segura um instante antes de poder passar
+      setTimeout(()=>base=S.shakes,800);
+      iv=setInterval(()=>{if(view.seq!==seq)return clearInterval(iv);if(base!==null&&S.shakes-base>=4)pass()},100);
+    }
+    if(v.k==='maestro'){
+      const icon=add('<div class="steer">🎼</div>'),info=add(`<p>0 de ${v.n}</p>`);
+      const pad=add('<div class="stack"><button>⬅️ Esquerda</button><button>➡️ Direita</button><button style="--c:#05a67c">📳 Chacoalha</button></div>');
+      const seq=v.seq,got=[],E=['⬅️','➡️','📳'];let ready=true,held=0,mark=S.shakes,since=Date.now(),busy=0,iv;
+      const move=m=>{got.push(m);icon.textContent=E[m];info.textContent=`${got.length} de ${v.n}`;navigator.vibrate?.(40);busy=Date.now()+700;
+        if(got.length===v.n){clearInterval(iv);answer(got);done()}};
+      [...pad.children].forEach((b,i)=>b.onpointerdown=()=>move(i));
+      pad.hidden=true;setTimeout(()=>{if(!S.motion)pad.hidden=false},1500);
+      iv=setInterval(()=>{if(view.seq!==seq)return clearInterval(iv);
+        const now=Date.now();
+        if(now<busy){mark=S.shakes;held=0;return}
+        if(now-since>1200){since=now;mark=S.shakes}
+        if(S.shakes-mark>=4){mark=S.shakes;return move(2)}
+        if(!S.tilt)return;
+        if(Math.abs(S.gamma)<20){ready=true;held=0}
+        else if(ready&&Math.abs(S.gamma)>40&&++held>3){ready=false;held=0;move(S.gamma<0?0:1)}
+      },80);
+    }
     if(v.k==='draw'){
       const cv=add('<canvas id="pad" width="600" height="600"></canvas>'),x=cv.getContext('2d');
       let color=PAINT[0],size=7,erase=false,last=null;
@@ -526,6 +575,8 @@ function host(){
   const players=load('players2',{}); // id -> {name,u,score}
   const cfg=load('cfg',{mode:'team',pick:'manual'});
   const conns={}, views={};
+  const NEED=4;let played=load('played',0);
+  const locked=g=>g.key==='boss'&&played<NEED;
   let gen=0,seq=0,cur=null,inMenu=true,ready=false,bag=[];
   const ids=()=>Object.keys(players).filter(id=>conns[id]&&conns[id].open);
   const P=id=>players[id];
@@ -643,7 +694,7 @@ function host(){
     new QRCode($('#qr'),{text:url,width:300,height:300});
     $('#mix').onclick=()=>{assign();refresh();ids().forEach(push)};
     $('#champ').onclick=champion;
-    $('#zero').onclick=()=>{if(!confirm('Zerar os pontos e remover quem saiu?'))return;Object.keys(players).forEach(id=>{if(!conns[id])delete players[id];else P(id).score=0});persist();refresh()};
+    $('#zero').onclick=()=>{if(!confirm('Zerar os pontos e remover quem saiu?'))return;Object.keys(players).forEach(id=>{if(!conns[id])delete players[id];else P(id).score=0});persist();played=0;save('played',0);options();refresh()};
     $('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
     options();refresh();
   }
@@ -656,7 +707,7 @@ function host(){
         options();refresh();
       });
     }
-    const card=(g,i)=>`<button class="game" data-g="${i}" style="--g1:${g.col[0]};--g2:${g.col[1]}">${ICONS[g.key]}<span>${g.name}</span></button>`;
+    const card=(g,i)=>`<button class="game" data-g="${i}" style="--g1:${g.col[0]};--g2:${g.col[1]}">${ICONS[locked(g)?'locked':g.key]}<span>${locked(g)?`??? ${played}/${NEED}`:g.name}</span></button>`;
     $('#choose').innerHTML=`<div class="games">${GAMES.map(card).join('')}</div>`+(cfg.pick==='random'?'<div class="row" style="margin-top:2vmin"><button class="b-go" id="roll">🎲 Sortear jogo</button></div>':'');
     $('#choose').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>cfg.pick==='manual'?run(GAMES[b.dataset.g]):toast('No modo aleatório, toque em "Sortear jogo"'));
     if($('#roll'))$('#roll').onclick=roll;
@@ -667,9 +718,9 @@ function host(){
     $('#count').textContent=`${list.length}/10 na sala`;
     $('#people').innerHTML=!list.length?'<p>Esperando a galera chegar…</p>':cfg.mode==='solo'?list.map(chip).join(''):units(list).map(u=>`<div class="team" style="border-color:${UNIT_COLORS[u%10]}">${members(u,list).map(chip).join('')}</div>`).join('');
     $('#mix').hidden=cfg.mode==='solo';
-    app.querySelectorAll('[data-g]').forEach(b=>b.classList.toggle('off',!!blocked(GAMES[b.dataset.g])));
+    app.querySelectorAll('[data-g]').forEach(b=>b.classList.toggle('off',!locked(GAMES[b.dataset.g])&&!!blocked(GAMES[b.dataset.g])));
   }
-  const blocked=g=>ids().length<g.min?`${g.name} precisa de pelo menos ${g.min} jogadores`:['mash','eggnog'].includes(g.key)&&units().length<2?'Precisa de pelo menos 2 times para disputar':'';
+  const blocked=g=>locked(g)?`Joguem mais ${NEED-played} jogo(s) para destravar`:ids().length<g.min?`${g.name} precisa de pelo menos ${g.min} jogadores`:['mash','eggnog'].includes(g.key)&&units().length<2?'Precisa de pelo menos 2 times para disputar':'';
   async function roll(){
     const ok=GAMES.filter(g=>!blocked(g));
     if(!ok.length)return toast('Faltam jogadores para começar');
@@ -691,6 +742,7 @@ function host(){
       screen(`<div class="hero">${ICONS[game.key]}</div><h1>${game.name}</h1><div class="card">${help}</div>`);
       idle(game.name);beep([523,659,784],.13);await sleep(6500);
       await game.fn();
+      if(game.key!=='boss')save('played',++played);
       screen(`<h1>Placar</h1>${board().html}<div class="row">${cfg.pick==='random'?'<button class="b-go" id="next">Próximo jogo</button>':''}<button class="b-blue" id="champ">🏆 Ver campeão</button></div>`);
       confetti();beep([523,659,784,1047],.14);idle('Fim do jogo! 🎉');
       if($('#next'))$('#next').onclick=()=>{menu();roll()};
@@ -1027,6 +1079,153 @@ function host(){
     if(win)confetti();await sleep(6000);
   }
 
+  /* ---- 13. Batata quente ---- */
+  async function potato(){
+    for(let r=1;r<=3;r++){
+      const list=ids(),boom=Date.now()+12000+Math.random()*15000;let holder=rnd(list);
+      idle('O presente-bomba está rodando! 💣',list);
+      while(Date.now()<boom){
+        screen(`<h3>Rodada ${r} de 3</h3><div class="hero">${ICONS.potato}</div><h1>Tá com ${esc(P(holder).name)}!</h1>${chips([holder])}`);beep([700],.08);
+        const res=await ask([holder],{k:'potato',title:'É SEU! Passa logo!'},60,{quiet:true,until:res=>res[holder]||Date.now()>=boom||!conns[holder]});
+        const others=ids().filter(i=>i!==holder);
+        if((res[holder]||!conns[holder])&&others.length)holder=rnd(others);
+      }
+      beep([150,90],.5,'sawtooth');add(holder,-30);ids().filter(i=>i!==holder).forEach(i=>add(i,30));
+      screen(`<div class="huge">💥 BUM!</div><h2>Explodiu com ${esc(P(holder).name)}: −30. Os outros +30</h2>`);await sleep(4000);
+    }
+  }
+  /* ---- 14. Reloginho da ceia ---- */
+  async function stopwatch(){
+    const hadMusic=musicEnabled;stopMusic();
+    try{
+      for(const t of shuffle(Array.from({length:21},(_,i)=>i+5)).slice(0,3)){
+        screen(`<h2>Contem de cabeça e apertem quando der</h2><div class="huge gold">${t} s</div><h1 id="cd">3</h1>`);idle('Prepare-se para contar ⏱️');
+        await countdown();
+        const list=ids();
+        const res=await ask(list,{k:'press',title:`Aperte em ${t} segundos`},t+8,{quiet:true,onAnswer(id,v,ms,res){if(!res[id])res[id]={t:ms/1000}}});
+        const err=id=>Math.abs(res[id].t-t),rank=Object.keys(res).sort((a,b)=>err(a)-err(b));
+        rank.forEach((id,i)=>add(id,Math.max(0,Math.round(100-err(id)*25))+(i?0:20)));
+        screen(`<h1>Alvo: ${t} s</h1><div class="chips">${rank.map(id=>chipHtml(`${P(id).name} ${res[id].t.toFixed(1)} s`,color(id))).join('')||'<p>Ninguém apertou!</p>'}</div>`);
+        beep([660,880]);await sleep(5000);
+      }
+    }finally{if(hadMusic)startMusic()}
+  }
+  /* ---- 15. Maestro natalino ---- */
+  async function maestro(){
+    const M=[['⬅️','ESQUERDA','#e63946'],['➡️','DIREITA','#1d6fe0'],['📳','CHACOALHA','#05a67c']],seq=[rnd([0,1,2])];
+    for(let n=2;n<=6;n++){
+      seq.push(rnd([0,1,2]));idle('Decore os movimentos 🎼');
+      for(const [i,m] of seq.entries()){
+        screen(`<h3>${i+1} de ${n}</h3><div class="signal" style="--c:${M[m][2]}"><div class="huge">${M[m][0]}</div><h1>${M[m][1]}</h1></div>`);beep([440+m*180],.2);await sleep(1200);
+        screen('<div class="huge">…</div>');await sleep(250);
+      }
+      screen('<h1>Repitam no celular!</h1><p>Volte o celular ao meio entre um movimento e outro</p>');
+      const res=await ask(ids(),{k:'maestro',n,title:'Sua vez!'},8+n*2);
+      const good=[];
+      Object.keys(res).forEach(id=>{const v=[].concat(res[id].v);let k=0;while(k<n&&v[k]===seq[k])k++;add(id,k*10+(k===n?20:0));if(k===n)good.push(id)});
+      screen(`<h1>${seq.map(m=>M[m][0]).join(' ')}</h1><h2>${good.length?'Maestros da rodada':'Desafinou geral! 😂'}</h2>${chips(good)}`);await sleep(4000);
+    }
+  }
+  /* ---- 16. Quem da família? ---- */
+  async function who(){
+    for(let r=1;r<=6;r++){
+      const list=ids(),q=draw(WHO);
+      screen(`<h3>Pergunta ${r} de 6</h3><div class="card">${q}</div>`);
+      const res=await ask(list,{k:'choice',text:q,options:list.map(i=>({label:P(i).name,color:color(i)}))},25);
+      const votes={};Object.values(res).forEach(a=>{const id=list[a.v];if(id)votes[id]=(votes[id]||0)+1});
+      const max=Math.max(0,...Object.values(votes)),top=max>1?Object.keys(votes).filter(i=>votes[i]===max):[];
+      Object.keys(res).forEach(id=>{if(top.includes(list[res[id].v]))add(id,30)});
+      screen(`<div class="card">${q}</div><h1>${top.length?'A família decidiu:':'Ninguém concordou!'}</h1>${chips(top)}`);beep([523,784]);await sleep(4500);
+    }
+  }
+
+  /* ---- 17. Mímica secreta ---- */
+  async function mime(){
+    const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+    const order=shuffle(ids()),total=Math.min(6,order.length);
+    for(const [n,actor] of order.slice(0,total).entries()){
+      if(!conns[actor])continue;
+      const word=draw(MIMES),others=ids().filter(i=>i!==actor),hits=[];
+      screen(`<h3>Mímica ${n+1} de ${total}</h3>${chips([actor])}<h1>Sem falar e sem fazer som!</h1><div class="chips" id="hits"></div>`);
+      await ask([actor,...others],id=>id===actor?{k:'wait',title:'Faça a mímica. Não mostre a ninguém!',text:word}:{k:'text',multi:true,title:'Qual é a mímica?'},60,{
+        onAnswer(id,v,t){
+          if(id===actor||hits.includes(id)||norm(String(v))!==norm(word))return;
+          hits.push(id);add(id,speed(t,60));add(actor,30);
+          setView(id,{...views[id],done:true});beep([880,1175],.08);$('#hits').innerHTML=hits.map(chip).join('');
+        },
+        until:()=>{const o=others.filter(i=>conns[i]);return o.length&&o.every(i=>hits.includes(i))}
+      });
+      screen(`<h3>Era</h3><div class="huge gold">${word}</div>${hits.length?chips(hits):'<p>Ninguém acertou 😅</p>'}`);await sleep(4500);
+    }
+  }
+  /* ---- 18. Quem disse isso? ---- */
+  async function said(){
+    for(let r=1;r<=2;r++){
+      const q=draw(SECRETS),list=ids();
+      screen(`<h3>Rodada ${r} de 2</h3><div class="card">${q}</div><p>Escrevam no celular sem contar a ninguém!</p>`);
+      const res=await ask(list,{k:'text',title:'Sua resposta',text:q},60);
+      for(const author of shuffle(Object.keys(res)).slice(0,5)){
+        const text=esc(String(res[author].v).slice(0,80)),names=ids();
+        screen(`<h3>${q}</h3><div class="card">${text}</div><h2>Quem disse isso?</h2>`);
+        const votes=await ask(names.filter(i=>i!==author),{k:'choice',title:'Quem disse isso?',options:names.map(i=>({label:P(i).name,color:color(i)}))},25);
+        const hit=Object.keys(votes).filter(i=>names[votes[i].v]===author);
+        hit.forEach(i=>add(i,30));add(author,10*(Object.keys(votes).length-hit.length));
+        screen(`<div class="card">${text}</div><h1>Foi…</h1>${chips([author])}<p>${hit.length?'Descobriram:':'Enganou todo mundo!'}</p>${chips(hit)}`);beep([523,784]);await sleep(4500);
+      }
+    }
+  }
+  /* ---- 19. Complete o ditado ---- */
+  async function saying(){
+    for(let r=1;r<=8;r++){
+      const [start,right,...wrong]=draw(SAYINGS),o=shuffle([right,...wrong]);
+      await question(`<h3>Ditado ${r} de 8</h3><div class="card">${start}…</div>`,o,o.indexOf(right),12);
+    }
+  }
+  /* ---- 20. Sintonia ---- */
+  async function tune(){
+    for(let r=1;r<=6;r++){
+      const [q,...o]=draw(TUNES),list=ids();
+      let pairs=[];
+      // em duplas/equipes: dois sorteados de cada time; individual: pares sorteados
+      if(cfg.mode==='solo'){const m=shuffle(list);while(m.length>1)pairs.push(m.splice(0,2));if(m.length&&pairs.length)pairs.at(-1).push(m[0])}
+      else pairs=units(list).map(u=>shuffle(members(u,list)).slice(0,2)).filter(p=>p.length===2);
+      if(!pairs.length){screen('<h2>Faltam duplas para jogar</h2>');await sleep(3000);return}
+      const playing=pairs.flat();
+      screen(`<h3>Rodada ${r} de 6</h3><div class="card">${q}</div><h2>Sem conversar!</h2><div class="row">${pairs.map(p=>`<div class="team">${p.map(chip).join('')}</div>`).join('')}</div>`);
+      idle('Torça em silêncio 🤫');
+      const res=await ask(playing,{k:'choice',text:q,options:o},20);
+      const ok=pairs.filter(p=>p.every(i=>res[i]&&res[i].v===res[p[0]].v));
+      // em times, o ponto vale para o time inteiro
+      ok.forEach(p=>(cfg.mode==='solo'?p:members(P(p[0]).u,ids())).forEach(i=>add(i,40)));
+      screen(`<div class="card">${q}</div><div class="row">${pairs.map(p=>`<div class="team">${p.map(i=>`${chip(i)} ${res[i]?o[res[i].v]:'sem resposta'}`).join(' ')}${ok.includes(p)?' ✅':' ❌'}</div>`).join('')}</div>`);
+      beep(ok.length?[659,880]:[220,180]);await sleep(5000);
+    }
+  }
+
+  /* ---- 21. Sino silencioso ---- */
+  async function bell(){
+    for(let r=1;r<=5;r++){
+      const list=ids(),task=draw(BELLS),rang=new Set(),moved={},noSensor=new Set();
+      screen(`<h3>Rodada ${r} de 5</h3><div class="card">${task}</div><h2>Sem tocar o sino!</h2><div class="huge gold" id="cd">3</div>`);
+      idle('Segure o sino com cuidado 🔔');await countdown();
+      app.insertAdjacentHTML('afterbegin','<div class="chips" id="rang"></div>');
+      const start=Date.now();
+      await ask(list,{k:'freeze',title:'Não deixe o sino tocar!',text:task},15,{
+        onAnswer(id,v){
+          v=+v;if(v<0){noSensor.add(id);return}
+          if(v>.4)moved[id]=(moved[id]||0)+1;
+          if(v>4&&Date.now()-start>1000&&!rang.has(id)){rang.add(id);beep([1568,1319,1568],.1);$('#rang').innerHTML=chips([...rang])}
+        },
+        until:()=>false
+      });
+      // só pontua quem se mexeu: ficar parado não vale
+      const win=list.filter(id=>!rang.has(id)&&moved[id]>=15);
+      win.forEach(id=>add(id,40));
+      screen(`<div class="hero">${ICONS.bell}</div><h1>${win.length?'Silêncio perfeito:':'Ninguém pontuou! 🔔'}</h1>${chips(win)}${noSensor.size?'<p>Sem sensor de movimento: '+[...noSensor].map(i=>esc(P(i).name)).join(', ')+'</p>':''}`);
+      await sleep(4500);
+    }
+  }
+
   const GAMES=[
     {key:'impostor',name:'Quem é o impostor?',fn:impostor,min:3,col:['#6d597a','#355070'],help:'Todos recebem a mesma palavra, menos um. Deem dicas em voz alta e descubram quem está fingindo.'},
     {key:'best',name:'Melhor resposta',fn:best,min:3,col:['#219ebc','#126782'],help:()=>'Responda no celular e depois vote na melhor, sem saber de quem é.'+(cfg.mode==='solo'?'':' Não vale votar no próprio time.')},
@@ -1039,6 +1238,15 @@ function host(){
     {key:'eggnog',name:'Bata o eggnog',fn:eggnog,min:2,col:['#c98a1b','#8a5a0a'],help:'Chacoalhem o celular para cima e para baixo até encher o copo!'},
     {key:'gifts',name:'Chuva de presentes',fn:gifts,min:1,col:['#3a5bd9','#1f2f86'],help:'Incline o celular para mover o seu trenó. Presente +10, estrela +30, carvão −15.'},
     {key:'statue',name:'Estátua de gelo',fn:statue,min:2,col:['#2a9fd6','#14577a'],help:'Só ganha ponto quem dança. Quando a música parar, ninguém se mexe, senão perde os pontos da rodada!'},
+    {key:'potato',name:'Batata quente',fn:potato,min:3,col:['#dc2626','#7c2d12'],help:'O presente-bomba está em um celular. Chacoalhe para passar antes que exploda!'},
+    {key:'stopwatch',name:'Reloginho da ceia',fn:stopwatch,min:1,col:['#0f766e','#134e4a'],help:'Contem os segundos de cabeça e apertem na hora certa. Sem relógio!'},
+    {key:'maestro',name:'Maestro natalino',fn:maestro,min:1,col:['#be185d','#701a45'],help:'Decore a sequência na TV e repita: incline para os lados ou chacoalhe.'},
+    {key:'who',name:'Quem da família…?',fn:who,min:3,col:['#4f46e5','#312e81'],help:'Votem em quem mais combina. Ganha ponto quem votar com a maioria.'},
+    {key:'mime',name:'Mímica secreta',fn:mime,min:2,col:['#ca8a04','#713f12'],help:'Um faz a mímica da palavra secreta. Os outros digitam o palpite no celular.'},
+    {key:'said',name:'Quem disse isso?',fn:said,min:3,col:['#0284c7','#0c4a6e'],help:'Todos respondem em segredo. Depois descubram quem escreveu cada resposta.'},
+    {key:'saying',name:'Complete o ditado',fn:saying,min:1,col:['#65a30d','#365314'],help:'Escolha o final certo do ditado. Quanto antes, mais pontos.'},
+    {key:'tune',name:'Sintonia',fn:tune,min:2,col:['#db2777','#831843'],help:'A dupla responde sem conversar. Se as respostas baterem, ganha ponto.'},
+    {key:'bell',name:'Sino silencioso',fn:bell,min:1,col:['#b45309','#78350f'],help:'Seu celular é um sino. Cumpra o desafio se mexendo devagar. Se sacudir, ele toca! Ficar parado não vale ponto.'},
     {key:'boss',name:'Chefão Rabugelo',fn:boss,min:1,col:['#6d28d9','#3b0764'],help:'Todos juntos! Finja arremessar o celular para atacar (sem soltar!), incline de lado para defender e chacoalhe para curar o time.'}
   ];
 }
@@ -1047,9 +1255,19 @@ function host(){
 const WORDS=[['Comida de Natal','Peru'],['Comida de Natal','Panetone'],['Comida de Natal','Rabanada'],['Comida de Natal','Farofa'],['Comida de Natal','Pernil'],['Comida de Natal','Salpicão'],
 ['Lugar','Praia'],['Lugar','Shopping'],['Lugar','Hospital'],['Lugar','Escola'],['Lugar','Aeroporto'],['Lugar','Igreja'],
 ['Animal','Rena'],['Animal','Cachorro'],['Animal','Galinha'],['Animal','Macaco'],['Animal','Tubarão'],
-['Objeto','Pisca-pisca'],['Objeto','Controle remoto'],['Objeto','Ventilador'],['Objeto','Chinelo'],['Objeto','Geladeira']];
-const PROMPTS=['O pior presente de amigo secreto possível é…','O Papai Noel atrasou porque…','O verdadeiro ingrediente secreto da ceia é…','A frase que ninguém quer ouvir na ceia:','Uma nova tradição de Natal que deveria existir:','Se o peru pudesse falar, ele diria…','O motivo real de a uva-passa estar no arroz:','O tio do pavê foi preso no zoológico por…','O nome de um filme sobre esta família:','A pior coisa para gritar à meia-noite:','O Papai Noel postou uma reclamação. Ela dizia…','Um app que ninguém deveria criar:'];
-const DRAWINGS=['árvore','boneco de neve','presente','rena','peru','sino','estrela','vela','meia','trenó','chaminé','panetone','pizza','guitarra','cachorro','bicicleta','avião','óculos','elefante','guarda-chuva','foguete','abacaxi'];
+['Objeto','Pisca-pisca'],['Objeto','Controle remoto'],['Objeto','Ventilador'],['Objeto','Chinelo'],['Objeto','Geladeira'],
+['Comida de Natal','Chester'],['Comida de Natal','Arroz com passas'],['Comida de Natal','Pavê'],['Comida de Natal','Maionese'],['Comida de Natal','Pudim'],['Comida de Natal','Bacalhau'],
+['Lugar','Cinema'],['Lugar','Academia'],['Lugar','Supermercado'],['Lugar','Fazenda'],['Lugar','Parque de diversões'],['Lugar','Salão de beleza'],
+['Animal','Elefante'],['Animal','Pinguim'],['Animal','Gato'],['Animal','Jacaré'],['Animal','Papagaio'],
+['Objeto','Guarda-chuva'],['Objeto','Liquidificador'],['Objeto','Travesseiro'],['Objeto','Escova de dentes'],['Objeto','Panela de pressão']];
+const PROMPTS=['O pior presente de amigo secreto possível é…','O Papai Noel atrasou porque…','O verdadeiro ingrediente secreto da ceia é…','A frase que ninguém quer ouvir na ceia:','Uma nova tradição de Natal que deveria existir:','Se o peru pudesse falar, ele diria…','O motivo real de a uva-passa estar no arroz:','O tio do pavê foi preso no zoológico por…','O nome de um filme sobre esta família:','A pior coisa para gritar à meia-noite:','O Papai Noel postou uma reclamação. Ela dizia…','Um app que ninguém deveria criar:','O presente que o Papai Noel se recusa a entregar é…','A rena foi demitida porque…','O que realmente tem dentro do panetone:','A desculpa para não lavar a louça da ceia:','O novo sabor de panetone que vai dar errado:','O que o peru pensa no dia 24:','A pior música para tocar na ceia:','A promessa de Ano Novo que dura um dia:','O grupo da família deveria se chamar…','O que o primo fez quando acabou o Wi-Fi:','A manchete sobre a ceia deste ano:','O pior nome para uma rena:','O que ninguém conta sobre o Polo Norte:'];
+const WHO=['Quem vai dormir antes da meia-noite?','Quem come mais na ceia?','Quem vai chorar no amigo secreto?','Quem sempre chega atrasado?','Quem conta a piada do pavê?','Quem vai levar marmita para casa?','Quem sobreviveria a um apocalipse?','Quem canta mais alto e mais desafinado?','Quem esquece o presente em casa?','Quem ficaria famoso primeiro?','Quem ronca mais alto?','Quem gasta todo o dinheiro primeiro?','Quem vive no celular?','Quem seria o melhor Papai Noel?','Quem chora vendo filme?','Quem conta a mesma história todo ano?','Quem queimaria o peru?','Quem pega a última rabanada?','Quem ganharia um reality show?','Quem perde a chave toda semana?','Quem dança melhor?','Quem demora mais no banho?','Quem fala mais no grupo da família?','Quem responde mensagem três dias depois?','Quem tem a risada mais engraçada?','Quem repassa presente que ganhou?','Quem daria o melhor conselho?','Quem se perderia mesmo com GPS?','Quem acorda primeiro no dia 25?','Quem seria o chef da família?'];
+const MIMES=["galinha", "Papai Noel", "rena", "escovar os dentes", "dirigir", "nadar", "pescar", "jogar futebol", "tocar violão", "tirar selfie", "cozinhar", "dormir", "macaco", "robô", "bailarina", "sapo", "surfar", "boxe", "elefante", "abrir um presente", "pinguim", "trocar fralda", "andar de bicicleta", "varrer", "zumbi", "pular corda", "cavalo", "mágico", "levantar peso", "tomar banho", "boneco de neve", "gato", "lavar louça", "fotógrafo", "patinar", "cachorro", "maestro", "assar o peru", "soltar pipa", "vampiro"];
+const SECRETS=["Qual é a sua comida favorita da ceia?", "O que você faria com um milhão de reais?", "Qual foi o seu pior presente?", "Qual é o seu maior medo bobo?", "Qual foi o seu apelido de infância?", "Que música você canta escondido?", "O que você levaria para uma ilha deserta?", "Qual é a sua mania mais estranha?", "Que superpoder você queria ter?", "Qual é o seu sonho de viagem?", "O que você pediria ao Papai Noel?", "Qual foi o seu maior mico?", "Que comida você não suporta?", "Qual profissão você queria quando criança?", "Qual é a sua melhor lembrança de Natal?"];
+const SAYINGS=[["Água mole em pedra dura", "tanto bate até que fura", "um dia vira escultura", "a pedra nem se mistura", "ninguém mais segura"], ["Quem não tem cão", "caça com gato", "fica no mato", "compra um pato", "dorme no ato"], ["Mais vale um pássaro na mão", "do que dois voando", "que dez cantando", "que um no chão", "do que um gavião"], ["De grão em grão", "a galinha enche o papo", "se faz o pão", "o saco fica cheio", "o pinto vira galo"], ["Em casa de ferreiro", "o espeto é de pau", "a panela é de barro", "ninguém passa frio", "o martelo não para"], ["Cavalo dado", "não se olha os dentes", "não se monta cedo", "sempre volta", "come dobrado"], ["Quem com ferro fere", "com ferro será ferido", "enferruja junto", "depois se arrepende", "precisa de curativo"], ["Deus ajuda", "quem cedo madruga", "quem reza alto", "quem trabalha calado", "quem divide o pão"], ["Filho de peixe", "peixinho é", "nada cedo", "vai pro mar", "não se afoga"], ["Cão que ladra", "não morde", "não dorme", "quer comida", "assusta o dono"], ["Quem tudo quer", "tudo perde", "nada divide", "cedo cansa", "fica sozinho"], ["A pressa é inimiga", "da perfeição", "do bom sono", "da barriga cheia", "de quem espera"], ["Nem tudo que reluz", "é ouro", "é novo", "dá sorte", "é caro"], ["Onde há fumaça", "há fogo", "há churrasco", "alguém tosse", "tem bombeiro"], ["Gato escaldado", "tem medo de água fria", "não volta à cozinha", "mia mais alto", "perde o pelo"], ["Devagar", "se vai ao longe", "também se cansa", "se chega tarde", "ninguém tropeça"], ["Em boca fechada", "não entra mosquito", "não sai fofoca", "cabe mais comida", "mora o segredo"], ["Um dia é da caça", "outro do caçador", "outro da pesca", "outro do cachorro", "e a noite também"]];
+const TUNES=[["Melhor comida da ceia?", "Peru", "Pernil", "Rabanada", "Farofa"], ["Férias perfeitas?", "Praia", "Montanha", "Cidade grande", "Sofá de casa"], ["Uva-passa no arroz?", "Amo", "Odeio", "Tanto faz", "Só no panetone"], ["Melhor bicho de estimação?", "Cachorro", "Gato", "Peixe", "Passarinho"], ["Panetone ou chocotone?", "Panetone", "Chocotone", "Os dois", "Nenhum"], ["Melhor hora do dia?", "Manhã", "Tarde", "Noite", "Madrugada"], ["Que superpoder escolher?", "Voar", "Ficar invisível", "Teletransporte", "Ler mentes"], ["Melhor programa de domingo?", "Churrasco", "Filme", "Passeio", "Dormir"], ["Bebida da festa?", "Refrigerante", "Suco", "Vinho", "Água"], ["Música para animar?", "Sertanejo", "Funk", "Pagode", "Pop"], ["Presente ideal?", "Roupa", "Dinheiro", "Perfume", "Eletrônico"], ["Sobremesa favorita?", "Pudim", "Pavê", "Sorvete", "Mousse"], ["Pior tarefa de casa?", "Lavar louça", "Passar roupa", "Limpar banheiro", "Cozinhar"], ["Estação preferida?", "Verão", "Outono", "Inverno", "Primavera"]];
+const BELLS=['Levante, dê uma volta na cadeira e sente','Dê um abraço em alguém','Toque em algo vermelho','Vá até a árvore de Natal e volte','Faça três agachamentos bem devagar','Troque de lugar com alguém','Cumprimente três pessoas','Desfile como modelo pela sala','Dê uma volta em torno de si mesmo','Toque o chão e depois o alto','Ande até a porta na ponta dos pés','Sente no chão e levante'];
+const DRAWINGS=['árvore','boneco de neve','presente','rena','peru','sino','estrela','vela','meia','trenó','chaminé','panetone','pizza','guitarra','cachorro','bicicleta','avião','óculos','elefante','guarda-chuva','foguete','abacaxi','chapéu de Papai Noel','panela','bola','casa','gato','peixe','sorvete','relógio','coroa','violão','barco','girafa','castelo','dinossauro','robô','coração','lua','cacto','pinguim','hambúrguer','microfone','escada','chave','borboleta','polvo','moto','foca','melancia','âncora','vassoura'];
 // [pergunta, resposta certa, 3 erradas]
 // [categoria, pergunta, certa, 3 erradas]
 const QUIZ=[
@@ -1093,7 +1311,35 @@ const QUIZ=[
 ['Tecnologia','O que significa o "www" de um site?','World Wide Web','World Web Window','Wide World Wire','Web World Work'],
 ['Natal','Segundo a tradição cristã, onde Jesus nasceu?','Belém','Nazaré','Jerusalém','Roma'],
 ['Natal','Qual país deu origem ao panetone?','Itália','França','Portugal','Alemanha'],
-['Natal','Em que dia se comemora o Dia de Reis?','6 de janeiro','1 de janeiro','26 de dezembro','2 de fevereiro']];
+['Natal','Em que dia se comemora o Dia de Reis?','6 de janeiro','1 de janeiro','26 de dezembro','2 de fevereiro'],
+['Geografia','Qual é a capital da Argentina?','Buenos Aires','Córdoba','Rosário','Mendoza'],
+['Geografia','Qual é o maior estado do Brasil?','Amazonas','Pará','Mato Grosso','Minas Gerais'],
+['Geografia','Em que país fica a Torre Eiffel?','França','Itália','Inglaterra','Espanha'],
+['Geografia','Qual é a capital do Japão?','Tóquio','Quioto','Osaka','Hiroshima'],
+['Geografia','Qual é a capital de Minas Gerais?','Belo Horizonte','Uberlândia','Juiz de Fora','Ouro Preto'],
+['Geografia','Em qual continente fica o Egito?','África','Ásia','Europa','Oceania'],
+['Ciência','Qual é a estrela mais próxima da Terra?','Sol','Sirius','Vega','Próxima Centauri'],
+['Ciência','A quantos graus a água ferve ao nível do mar?','100','90','120','80'],
+['Ciência','Qual é a fórmula da água?','H2O','CO2','O2','NaCl'],
+['Ciência','Quantos planetas tem o Sistema Solar?','8','7','9','10'],
+['Animais','Quantas patas tem uma aranha?','8','6','10','12'],
+['Animais','Qual ave não voa?','Avestruz','Águia','Gaivota','Coruja'],
+['Animais','Como se chama o filhote do sapo?','Girino','Alevino','Larva','Potro'],
+['História','Em que ano foi abolida a escravidão no Brasil?','1888','1822','1889','1850'],
+['História','Quem pintou o teto da Capela Sistina?','Michelangelo','Rafael','Donatello','Caravaggio'],
+['Esporte','Quantos jogadores de cada time começam uma partida de futebol?','11','10','9','12'],
+['Esporte','Em que esporte se destacou Guga Kuerten?','Tênis','Vôlei','Natação','Surfe'],
+['Música','Quem é conhecido como o Rei do Baião?','Luiz Gonzaga','Roberto Carlos','Tim Maia','Raul Seixas'],
+['Música','Quem é conhecido como o Rei no Brasil?','Roberto Carlos','Erasmo Carlos','Caetano Veloso','Chico Buarque'],
+['Arte e livros','Quem criou a Turma da Mônica?','Mauricio de Sousa','Ziraldo','Monteiro Lobato','Laerte'],
+['Cinema','Qual é o nome do ogro verde que mora num pântano?','Shrek','Fiona','Burro','Farquaad'],
+['Comida','Qual é o principal ingrediente do brigadeiro, além do chocolate?','Leite condensado','Creme de leite','Farinha','Ovo'],
+['Comida','De que fruta é feito o vinho tradicional?','Uva','Maçã','Ameixa','Cereja'],
+['Matemática','Quanto é 9 × 6?','54','56','45','63'],
+['Matemática','Quantos segundos há em uma hora?','3600','360','6000','1440'],
+['Natal','Quantas renas puxam o trenó, contando Rudolph?','9','8','7','12'],
+['Natal','Quais presentes os Reis Magos levaram?','Ouro, incenso e mirra','Prata, vinho e pão','Ouro, seda e mel','Joias, óleo e sal'],
+['Natal','Em que dia é a véspera de Natal?','24 de dezembro','25 de dezembro','23 de dezembro','31 de dezembro']];
 
 snow();hills();
 room?phone():host();
