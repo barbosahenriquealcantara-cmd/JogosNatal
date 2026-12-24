@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Festa de Natal</title>
+<title>Festa de Natal Barbosa</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
@@ -154,6 +154,8 @@ body.phone .music-dock{display:none}
  .game[data-g="6"] svg{width:100%;max-width:11vmin}
  .opts{gap:1.1vmin}.seg button{padding:.3em}
 }
+#lang{position:fixed;right:14px;bottom:14px;z-index:12;font-size:14px;padding:.55em .9em;border-radius:12px;background:#14204f}
+body:not(:has(.lobby)) #lang{display:none}
 </style>
 </head>
 <body>
@@ -425,7 +427,7 @@ function phone(){
     mine.on('open',()=>{
       conn=mine.connect(PREFIX+room,{reliable:true,serialization:'json'});
       conn.on('open',()=>{clearTimeout(retry);heard=Date.now();send({t:'join',id:me.id,name:me.name})});
-      conn.on('data',m=>{heard=Date.now();if(m.t==='view'){view=m;render()}if(m.t==='full')show('<h2>Sala cheia (10 jogadores)</h2>')});
+      conn.on('data',m=>{heard=Date.now();if(m.t==='view'){if(m.lang&&m.lang!==LANG){LANG=m.lang;applyLang()}view=m;render()}if(m.t==='full')show('<h2>Sala cheia (10 jogadores)</h2>')});
       conn.on('close',again);
     });
     // falha no servidor de pareamento não derruba uma ligação que ainda funciona
@@ -561,7 +563,7 @@ function phone(){
       cv.onpointerup=cv.onpointercancel=()=>last=null;
     }
   }
-  show(`<div class="hero">${HAT}</div><h1>Festa de Natal</h1><form class="panel"><input id="n" maxlength="12" placeholder="Seu nome" value="${esc(me.name)}" autocomplete="off"><button class="b-green">Entrar na festa</button></form>`);
+  show(`<div class="hero">${HAT}</div><h1>Festa de Natal Barbosa</h1><form class="panel"><input id="n" maxlength="12" placeholder="Seu nome" value="${esc(me.name)}" autocomplete="off"><button class="b-green">Entrar na festa</button></form>`);
   app.querySelector('form').onsubmit=e=>{e.preventDefault();const n=$('#n').value.trim();if(!n)return;me.name=n;save('me',me);joined=true;sensors();wake();beep([523,784]);connect()};
   document.addEventListener('visibilitychange',()=>{if(joined&&!document.hidden){heard=Date.now();if(!(conn&&conn.open))connect()}});
 }
@@ -604,7 +606,7 @@ function host(){
     if(cfg.mode==='duo'&&list.length>2&&list.length%2)P(list.at(-1)).u=0;
     persist();
   }
-  const push=id=>{const c=conns[id];if(c&&c.open)c.send({t:'view',color:color(id),unit:unitName(P(id).u),...(views[id]||{k:'wait',seq:0,title:'Olhe para a TV'})})};
+  const push=id=>{const c=conns[id];if(c&&c.open)c.send({t:'view',lang:LANG,color:color(id),unit:unitName(P(id).u),...(views[id]||{k:'wait',seq:0,title:'Olhe para a TV'})})};
   const setView=(id,v)=>{views[id]=v;push(id)};
   const idle=(title='Olhe para a TV 👀',list=ids())=>list.forEach(id=>setView(id,{k:'wait',seq:++seq,title}));
   const toast=t=>{const e=$('#toast');e.textContent=t;e.className='show';clearTimeout(e.t);e.t=setTimeout(()=>e.className='',2800)};
@@ -670,7 +672,7 @@ function host(){
   function champion(){
     gen++;inMenu=false;clock();setMusicScene('game');
     const {rows}=board(),top=rows[0]?.s??0,win=rows.filter(r=>r.s===top).map(r=>r.n);
-    screen(`<div class="hero">${HAT}</div><h3>Grande campeão da noite</h3><div class="huge gold">${esc(win.join(' e ')||'-')}</div>${board().html}`);
+    screen(`<div class="hero">${HAT}</div><h3>Grande campeão da noite</h3><div class="huge gold">${esc(win.join(LANG==='en'?' & ':' e ')||'-')}</div>${board().html}`);
     confetti(220);beep([523,659,784,1047,784,1047],.16);
   }
 
@@ -679,8 +681,8 @@ function host(){
   function menu(){
     gen++;cur=null;inMenu=true;clock();setMusicScene('menu');
     idle('Aguardando o próximo jogo 🎁');
-    const url=location.href.split('?')[0]+'?s='+code;
-    show(`<div class="title">${HAT}<h1>Festa de Natal</h1></div>
+    const url=location.href.split('?')[0]+'?s='+code+'&l='+LANG;
+    show(`<div class="title">${HAT}<h1>Festa de Natal Barbosa</h1></div>
     <div class="lobby">
       <div class="panel join"><h3>Entre na festa</h3><div id="qr"></div><p>Aponte a câmera</p><p class="gold" id="count"></p></div>
       <div class="panel opts">
@@ -694,7 +696,7 @@ function host(){
     new QRCode($('#qr'),{text:url,width:300,height:300});
     $('#mix').onclick=()=>{assign();refresh();ids().forEach(push)};
     $('#champ').onclick=champion;
-    $('#zero').onclick=()=>{if(!confirm('Zerar os pontos e remover quem saiu?'))return;Object.keys(players).forEach(id=>{if(!conns[id])delete players[id];else P(id).score=0});persist();played=0;save('played',0);options();refresh()};
+    $('#zero').onclick=()=>{if(!confirm(LANG==='en'?'Reset scores and remove players who left?':'Zerar os pontos e remover quem saiu?'))return;Object.keys(players).forEach(id=>{if(!conns[id])delete players[id];else P(id).score=0});persist();played=0;save('played',0);options();refresh()};
     $('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
     options();refresh();
   }
@@ -1340,6 +1342,424 @@ const QUIZ=[
 ['Natal','Quantas renas puxam o trenó, contando Rudolph?','9','8','7','12'],
 ['Natal','Quais presentes os Reis Magos levaram?','Ouro, incenso e mirra','Prata, vinho e pão','Ouro, seda e mel','Joias, óleo e sal'],
 ['Natal','Em que dia é a véspera de Natal?','24 de dezembro','25 de dezembro','23 de dezembro','31 de dezembro']];
+
+/* ================= IDIOMA (PT-BR / EN) ================= */
+let LANG=room?new URLSearchParams(location.search).get('l')||'pt':load('lang','pt');
+const D=Object.fromEntries(`
+Festa de Natal Barbosa~The Barbosa Family Christmas
+Entre na festa~Join the party
+Entrar na festa~Join the party
+Seu nome~Your name
+Aponte a câmera~Point your camera
+Como vamos jogar?~How are we playing?
+Quais jogos?~Which games?
+Individual~Solo
+Duplas~Pairs
+Equipes~Teams
+A gente escolhe~We pick
+Aleatório~Random
+🎲 Sortear jogo~🎲 Pick a game
+Sortear times~Shuffle teams
+🏆 Ver campeão~🏆 See champion
+Zerar pontos~Reset scores
+Tela cheia~Full screen
+Esperando a galera chegar…~Waiting for everyone…
+No modo aleatório, toque em "Sortear jogo"~In random mode, tap "Pick a game"
+Faltam jogadores para começar~Not enough players to start
+Precisa de pelo menos 2 times para disputar~You need at least 2 teams
+Algo deu errado no jogo~Something went wrong
+♫ Música ligada~♫ Music on
+♫ Ativar música~♫ Turn on music
+Áudio indisponível~Audio unavailable
+Trilha do menu~Menu music
+Trilha dos jogos~Game music
+Volume~Volume
+Menu~Menu
+Placar~Scoreboard
+Próximo jogo~Next game
+Grande campeão da noite~Champion of the night
+Conectando…~Connecting…
+Se demorar, confira se está no mesmo Wi-Fi do tablet.~If it takes long, check you're on the same Wi-Fi as the tablet.
+Sala cheia (10 jogadores)~Room is full (10 players)
+Olhe para a TV~Look at the TV
+Olhe para a TV 👀~Look at the TV 👀
+Aguardando o próximo jogo 🎁~Waiting for the next game 🎁
+Fim do jogo! 🎉~Game over! 🎉
+Abrindo a sala…~Opening the room…
+Tentando de novo…~Trying again…
+Enviado!~Sent!
+Enviar~Send
+Digite aqui~Type here
+APERTAR~PRESS
+APERTA!~TAP!
+Sem sensor? Toque aqui~No sensor? Tap here
+Fino~Thin
+Médio~Medium
+Grosso~Thick
+🧽 Borracha~🧽 Eraser
+Limpar~Clear
+Quem é o impostor?~Who's the impostor?
+Melhor resposta~Best answer
+Desenho misterioso~Mystery drawing
+Quiz de velocidade~Speed quiz
+Memória relâmpago~Flash memory
+Caça às cores~Color hunt
+Não aperte!~Don't press!
+Bata o eggnog~Shake the eggnog
+Chuva de presentes~Gift rain
+Estátua de gelo~Ice statue
+Batata quente~Hot potato
+Reloginho da ceia~Dinner clock
+Maestro natalino~Holiday maestro
+Quem da família…?~Who in the family…?
+Mímica secreta~Secret charades
+Quem disse isso?~Who said that?
+Complete o ditado~Finish the saying
+Sintonia~In sync
+Sino silencioso~Silent bell
+Chefão Rabugelo~Boss Grumpfrost
+Todos recebem a mesma palavra, menos um. Deem dicas em voz alta e descubram quem está fingindo.~Everyone gets the same word except one. Give clues out loud and find the faker.
+Responda no celular e depois vote na melhor, sem saber de quem é.~Answer on your phone, then vote for the best one without knowing who wrote it.
+Responda no celular e depois vote na melhor, sem saber de quem é. Não vale votar no próprio time.~Answer on your phone, then vote for the best one. No voting for your own team.
+Um desenha no celular e os outros chutam. Quem acerta antes ganha mais.~One draws on the phone, the others guess. Faster guesses score more.
+Um desenha no celular e os outros chutam. Quem acerta antes ganha mais. O artista pontua quando o próprio time acerta.~One draws, the others guess. The artist scores when their own team guesses it.
+Acerte rápido! Quanto antes, mais pontos.~Be quick! Faster answers score more.
+Olhe bem a TV. Depois responda quantos apareceram.~Watch the TV closely, then say how many showed up.
+Toque na cor certa no celular. Cuidado: a palavra engana!~Tap the right color. Careful: the word is tricky!
+Cabo de guerra: aperte sem parar para puxar o trenó para o seu lado!~Tug of war: tap nonstop to pull the sleigh to your side!
+Corrida de trenós: quanto mais rápido apertar, mais o seu trenó anda!~Sleigh race: the faster you tap, the farther you go!
+Só aperte quando a TV mandar. Errou, perde pontos.~Only press when the TV says so. Mistakes cost points.
+Chacoalhem o celular para cima e para baixo até encher o copo!~Shake your phone up and down until the cup is full!
+Incline o celular para mover o seu trenó. Presente +10, estrela +30, carvão −15.~Tilt to steer your sleigh. Gift +10, star +30, coal −15.
+Só ganha ponto quem dança. Quando a música parar, ninguém se mexe, senão perde os pontos da rodada!~Only dancers score. When the music stops, freeze or lose the round!
+O presente-bomba está em um celular. Chacoalhe para passar antes que exploda!~One phone holds the gift bomb. Shake to pass it before it blows!
+Contem os segundos de cabeça e apertem na hora certa. Sem relógio!~Count the seconds in your head and press on time. No clocks!
+Decore a sequência na TV e repita: incline para os lados ou chacoalhe.~Memorize the moves and repeat them: tilt sideways or shake.
+Votem em quem mais combina. Ganha ponto quem votar com a maioria.~Vote for who fits best. Vote with the majority to score.
+Um faz a mímica da palavra secreta. Os outros digitam o palpite no celular.~One acts out the secret word. The others type their guesses.
+Todos respondem em segredo. Depois descubram quem escreveu cada resposta.~Everyone answers in secret. Then guess who wrote each one.
+Escolha o final certo do ditado. Quanto antes, mais pontos.~Pick the right ending. Faster answers score more.
+A dupla responde sem conversar. Se as respostas baterem, ganha ponto.~Partners answer without talking. Matching answers score.
+Seu celular é um sino. Cumpra o desafio se mexendo devagar. Se sacudir, ele toca! Ficar parado não vale ponto.~Your phone is a bell. Do the challenge gently or it rings! Standing still scores nothing.
+Todos juntos! Finja arremessar o celular para atacar (sem soltar!), incline de lado para defender e chacoalhe para curar o time.~All together! Fake a throw to attack (don't let go!), tilt sideways to defend, shake to heal.
+Categoria~Category
+Na ordem abaixo, cada um fala~In the order below, each person says
+uma palavra~one word
+de dica em voz alta.~as a clue, out loud.
+Façam 2 voltas. Olhem a palavra secreta no celular.~Go around twice. Check your secret word on your phone.
+Todos falaram: votar~Everyone spoke: vote
+Votem no celular~Vote on your phone
+🕵️ Você é o IMPOSTOR~🕵️ You are the IMPOSTOR
+Sua palavra secreta:~Your secret word:
+Pegaram!~Caught!
+Última chance: o impostor tenta adivinhar a palavra.~Last chance: the impostor guesses the word.
+Qual era a palavra?~What was the word?
+O grupo venceu!~The group wins!
+O impostor venceu!~The impostor wins!
+O impostor era~The impostor was
+A palavra era~The word was
+Escrevam no celular. É anônimo!~Type on your phones. It's anonymous!
+Sua resposta~Your answer
+Respostas insuficientes~Not enough answers
+Vote na melhor~Vote for the best
+O que é o desenho?~What's the drawing?
+Era~It was
+Acertaram~Got it right
+Ninguém acertou 😅~Nobody got it 😅
+Ninguém acertou!~Nobody got it!
+Memorize a TV! 👀~Memorize the TV! 👀
+VERMELHO~RED
+AZUL~BLUE
+VERDE~GREEN
+AMARELO~YELLOW
+Toque na cor~Tap the color
+ESCRITA~WRITTEN
+da~of the
+TINTA~INK
+Todo mundo caiu!~Everyone fell for it!
+Cabo de guerra do trenó~Sleigh tug of war
+Prepare o dedo! 👆~Finger ready! 👆
+Empate!~It's a tie!
+venceu!~wins!
+APERTE!~PRESS!
+AGORA!~NOW!
+NÃO APERTE!~DON'T PRESS!
+APERTA NÃO!~NO PRESSING!
+APERTE… depois~PRESS… later
+Atenção…~Get ready…
+Atenção… 👀~Get ready… 👀
+Mais rápidos~Fastest
+Caíram na pegadinha 😂~Tricked! 😂
+Ninguém caiu!~Nobody fell for it!
+Segure firme o celular! 🥛~Hold your phone tight! 🥛
+CHACOALHE!~SHAKE!
+fez o melhor eggnog!~made the best eggnog!
+Celular em pé. Incline para os lados! 🛷~Phone upright. Tilt sideways! 🛷
+Incline para pilotar!~Tilt to steer!
+Pegue presentes e estrelas. Fuja do carvão!~Grab gifts and stars. Dodge the coal!
+Melhores entregadores~Top delivery drivers
+Só ganha ponto quem dança! Quando a música parar, congele.~Only dancers score! When the music stops, freeze.
+Prepare a dança! 💃~Get ready to dance! 💃
+Dance com o celular na mão~Dance with your phone in hand
+DANCEM!~DANCE!
+ESTÁTUA!~FREEZE!
+Pés de valsa~Dance stars
+Ninguém dançou!~Nobody danced!
+O Rabugelo quer congelar o Natal!~Grumpfrost wants to freeze Christmas!
+Vida do time~Team health
+Preparem-se…~Get ready…
+Segure firme, sem soltar! ⚔️~Hold tight, don't let go! ⚔️
+Ataquem!~Attack!
+Derrotem o Rabugelo!~Defeat Grumpfrost!
+🛡️ LÁ VEM GOLPE! INCLINEM!~🛡️ INCOMING! TILT!
+Defesa perfeita! Ataquem!~Perfect defense! Attack!
+Vitória!~Victory!
+Derrota…~Defeat…
+O Natal está salvo! +60 para cada um~Christmas is saved! +60 each
+O Rabugelo venceu desta vez.~Grumpfrost wins this time.
+Arremesse sem soltar: ataca~Fake throw: attack
+Incline de lado: defende~Tilt sideways: defend
+Chacoalhe: cura~Shake: heal
+⚔️ Atacar~⚔️ Attack
+🛡️ Defender~🛡️ Defend
+💚 Curar~💚 Heal
+Chacoalhe para passar!~Shake to pass!
+O presente-bomba está rodando! 💣~The gift bomb is moving! 💣
+É SEU! Passa logo!~IT'S YOURS! Pass it!
+💥 BUM!~💥 BOOM!
+Contem de cabeça e apertem quando der~Count in your head, then press
+Prepare-se para contar ⏱️~Get ready to count ⏱️
+Ninguém apertou!~Nobody pressed!
+Decore os movimentos 🎼~Memorize the moves 🎼
+ESQUERDA~LEFT
+DIREITA~RIGHT
+CHACOALHA~SHAKE
+⬅️ Esquerda~⬅️ Left
+➡️ Direita~➡️ Right
+📳 Chacoalha~📳 Shake
+Repitam no celular!~Repeat on your phone!
+Volte o celular ao meio entre um movimento e outro~Return to center between moves
+Sua vez!~Your turn!
+Maestros da rodada~Round maestros
+Desafinou geral! 😂~All out of tune! 😂
+A família decidiu:~The family has spoken:
+Ninguém concordou!~Nobody agreed!
+Sem falar e sem fazer som!~No talking, no sounds!
+Faça a mímica. Não mostre a ninguém!~Act it out. Don't show anyone!
+Qual é a mímica?~What's the act?
+Escrevam no celular sem contar a ninguém!~Type it, and tell no one!
+Foi…~It was…
+Descobriram:~Figured it out:
+Enganou todo mundo!~Fooled everyone!
+Sem conversar!~No talking!
+Torça em silêncio 🤫~Cheer silently 🤫
+sem resposta~no answer
+Faltam duplas para jogar~Not enough pairs to play
+Sem tocar o sino!~Don't ring the bell!
+Segure o sino com cuidado 🔔~Hold the bell carefully 🔔
+Não deixe o sino tocar!~Don't let the bell ring!
+Silêncio perfeito:~Perfectly quiet:
+Ninguém pontuou! 🔔~Nobody scored! 🔔
+`.trim().split('\n').map(l=>l.split('~')));
+const tw=t=>D[t]||t;
+const UN=['Red','Blue','Green','Orange','Purple','Pink','Cyan','Brown','Olive','Gray'];
+const RX=[
+ [/\b(Time|Dupla) (Vermelho|Azul|Verde|Laranja|Roxo|Rosa|Ciano|Marrom|Oliva|Cinza)/g,(m,a,c)=>(a==='Time'?'Team ':'Pair ')+UN[['Vermelho','Azul','Verde','Laranja','Roxo','Rosa','Ciano','Marrom','Oliva','Cinza'].indexOf(c)]],
+ [/^(Rodada|Pergunta|Desenho|Mímica|Ditado) (\d+) de (\d+)/,(m,w,a,b)=>({Rodada:'Round',Pergunta:'Question',Desenho:'Drawing',Mímica:'Charades',Ditado:'Saying'})[w]+` ${a} of ${b}`],
+ [/(\d+) de (\d+)$/,'$1 of $2'],[/^Batam o eggnog!/,'Shake that eggnog!'],
+ [/^Chacoalhe o celular.*$/,'Shake your phone up and down. Hold on tight!'],
+ [/^Categoria: (.*)\. Finja que sabe!$/,'Category: $1. Pretend you know!'],[/^Desenhe: /,'Draw: '],[/^Você chutou: /,'You guessed: '],
+ [/ voto\(s\)$/,' vote(s)'],[/^(.*) apareceram\?$/,'$1 showed up?'],[/^Dedo mais rápido: (\d+) toques$/,'Fastest finger: $1 taps'],
+ [/^Sem sensor de movimento:/,'No motion sensor:'],[/^Tá com (.*)!$/,'$1 has it!'],
+ [/^Explodiu com (.*): −30\. Os outros \+30$/,'It blew up on $1: −30. Everyone else +30'],
+ [/^Aperte em (\d+) segundos$/,'Press at $1 seconds'],[/^Alvo:/,'Target:'],
+ [/^O time levou (\d+) de dano! Chacoalhem para curar!$/,'The team took $1 damage! Shake to heal!'],
+ [/(\d+)\/10 na sala/,'$1/10 in the room'],[/^Joguem mais (\d+) jogo\(s\) para destravar$/,'Play $1 more game(s) to unlock'],
+ [/^(.*) precisa de pelo menos (\d+) jogadores$/,(m,g,n)=>`${tw(g)} needs at least ${n} players`],
+ [/^Cabo de guerra do trenó/,'Sleigh tug of war'],[/^Corrida de trenós/,'Sleigh race'],
+ [/^Erro de conexão/,'Connection error'],[/^(\d+)º/,'#$1']];
+const tr=t=>{const k=t.trim();if(!k)return t;const out=D[k]||RX.reduce((s,[a,b])=>s.replace(a,b),k);return out===k?t:t.replace(k,()=>out)};
+function translate(n){
+  if(LANG!=='en')return;
+  if(n.nodeType===3){const v=tr(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v;return}
+  if(n.nodeType!==1||n.tagName==='SCRIPT')return;
+  for(const a of ['placeholder','aria-label'])if(n.hasAttribute(a))n.setAttribute(a,tr(n.getAttribute(a)));
+  n.childNodes.forEach(translate);
+}
+new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(translate))).observe(document.body,{childList:true,subtree:true});
+function applyLang(){document.documentElement.lang=LANG==='en'?'en':'pt-BR';document.title=LANG==='en'?'The Barbosa Family Christmas':'Festa de Natal Barbosa';translate(document.body)}
+
+/* conteúdo próprio em inglês (adaptado, não é tradução literal) */
+if(!room&&LANG==='en'){
+  const swap=(a,text,split)=>{const l=text.trim().split('\n');a.splice(0,a.length,...(split?l.map(x=>x.split('|')):l))};
+  ['trees','presents','snowmen','reindeer','bells','stars','stockings','candles','candy canes','gingerbread men'].forEach((n,i)=>{PICS[i][0]=n;PICS[i][2]='How many'});
+  swap(WORDS,Object.entries({'Holiday food':'Turkey,Eggnog,Fruitcake,Gingerbread,Ham,Mashed potatoes',Place:'Beach,Mall,Hospital,School,Airport,Church',Animal:'Reindeer,Dog,Penguin,Monkey,Shark',Object:'String lights,Remote control,Fan,Slipper,Fridge'}).flatMap(([c,w])=>w.split(',').map(x=>c+'|'+x)).join('\n'),1);
+  swap(PROMPTS,`The worst possible Secret Santa gift is…
+Santa was late because…
+The secret ingredient in grandma's dish is…
+The last thing you want to hear at dinner:
+A new holiday tradition we need:
+If the turkey could talk, it would say…
+The title of a movie about this family:
+The worst thing to yell at midnight:
+Santa posted a complaint. It said…
+An app nobody should ever make:
+The reindeer got fired because…
+The group chat should be renamed…`);
+  swap(DRAWINGS,'christmas tree,snowman,gift,reindeer,turkey,bell,star,candle,stocking,sleigh,chimney,cookie,pizza,guitar,dog,bicycle,airplane,glasses,elephant,umbrella,rocket,pineapple,house,cat,fish,ice cream,clock,crown,castle,penguin'.replaceAll(',','\n'));
+  swap(QUIZ,`Geography|What is the capital of Australia?|Canberra|Sydney|Melbourne|Perth
+Geography|What is the largest ocean?|Pacific|Atlantic|Indian|Arctic
+Geography|What is the capital of Canada?|Ottawa|Toronto|Vancouver|Montreal
+Geography|Which country is shaped like a boot?|Italy|Chile|Portugal|Vietnam
+Geography|What is the largest US state by area?|Alaska|Texas|California|Montana
+Science|What is the largest planet?|Jupiter|Saturn|Neptune|Earth
+Science|Which is the Red Planet?|Mars|Venus|Mercury|Jupiter
+Science|What is the chemical symbol for gold?|Au|Ag|Gd|Go
+Science|What gas do plants absorb?|Carbon dioxide|Oxygen|Nitrogen|Helium
+Science|What is the body's largest organ?|Skin|Liver|Lungs|Brain
+Animals|What is the fastest land animal?|Cheetah|Lion|Horse|Ostrich
+Animals|How many hearts does an octopus have?|3|1|2|8
+Animals|What is the largest animal on Earth?|Blue whale|Elephant|Giraffe|Whale shark
+Animals|Which mammal can truly fly?|Bat|Flying squirrel|Platypus|Lemur
+History|In what year did humans first walk on the Moon?|1969|1959|1975|1981
+History|Who was the first US president?|George Washington|Thomas Jefferson|Abraham Lincoln|John Adams
+History|In what year did the Titanic sink?|1912|1905|1920|1931
+Sports|How many players per team on a volleyball court?|6|5|7|11
+Sports|How often are the Summer Olympics held, in years?|4|2|5|6
+Art|Who painted the Mona Lisa?|Leonardo da Vinci|Michelangelo|Picasso|Van Gogh
+Books|Who wrote A Christmas Carol?|Charles Dickens|Mark Twain|Jane Austen|Roald Dahl
+Music|How many strings does a standard guitar have?|6|4|5|7
+Music|Which band had John, Paul, George and Ringo?|The Beatles|Queen|The Rolling Stones|Pink Floyd
+Movies|What is the cowboy's name in Toy Story?|Woody|Buzz|Andy|Rex
+Food|Which country is sushi best known from?|Japan|China|South Korea|Thailand
+Food|What is the main ingredient in guacamole?|Avocado|Peas|Cucumber|Kiwi
+Math|What is 7 × 8?|56|54|64|48
+Math|How many minutes are in a day?|1440|1240|1600|2400
+Christmas|Where was Jesus born, according to tradition?|Bethlehem|Nazareth|Jerusalem|Rome
+Christmas|Which country gave us panettone?|Italy|France|Portugal|Germany
+Geography|What is the capital of Japan?|Tokyo|Kyoto|Osaka|Hiroshima
+Geography|In which country are the pyramids of Giza?|Egypt|Mexico|Peru|Greece
+Geography|What is the capital of Italy?|Rome|Milan|Venice|Florence
+Geography|On which continent is Egypt?|Africa|Asia|Europe|Oceania
+Geography|What is the largest country by area?|Russia|Canada|China|Brazil
+Geography|Which city is home to the Statue of Liberty?|New York|Boston|Washington|Chicago
+Geography|What is the capital of England?|London|Liverpool|Manchester|Oxford
+Science|What is the closest star to Earth?|The Sun|Sirius|Vega|Proxima Centauri
+Science|At what Celsius temperature does water boil at sea level?|100|90|120|80
+Science|What is the formula for water?|H2O|CO2|O2|NaCl
+Science|How many planets are in the Solar System?|8|7|9|10
+Science|How many bones does an adult usually have?|206|156|306|412
+Animals|How many legs does a spider have?|8|6|10|12
+Animals|Which of these birds cannot fly?|Ostrich|Eagle|Seagull|Owl
+Animals|What is a baby frog called?|Tadpole|Cub|Larva|Foal
+Animals|Which of these is a mammal?|Dolphin|Shark|Penguin|Alligator
+Animals|What is a baby kangaroo called?|Joey|Calf|Kit|Pup
+History|Who painted the Sistine Chapel ceiling?|Michelangelo|Raphael|Donatello|Caravaggio
+History|In what year did World War II end?|1945|1939|1918|1950
+History|In what year did the Berlin Wall fall?|1989|1979|1991|1985
+History|In what year did Columbus reach the Americas?|1492|1500|1420|1607
+Sports|How many players does a soccer team start with?|11|10|9|12
+Sports|In which sport can you score a home run?|Baseball|Cricket|Golf|Tennis
+Sports|How many points is a touchdown worth?|6|7|3|5
+Music|Who is known as the King of Pop?|Michael Jackson|Elvis Presley|Prince|Elton John
+Music|Who is known as the King of Rock and Roll?|Elvis Presley|Chuck Berry|Johnny Cash|Buddy Holly
+Movies|What is the name of the green ogre who lives in a swamp?|Shrek|Fiona|Donkey|Farquaad
+Movies|What kind of animal is Simba in The Lion King?|Lion|Tiger|Leopard|Puma
+Books|Who wrote Romeo and Juliet?|William Shakespeare|Charles Dickens|Homer|Oscar Wilde
+Books|Which young wizard attends Hogwarts?|Harry Potter|Merlin|Gandalf|Percy Jackson
+Food|Which fruit is traditional wine made from?|Grapes|Apples|Plums|Cherries
+Food|What is the main ingredient in hummus?|Chickpeas|Lentils|Beans|Peas
+Math|What is 9 × 6?|54|56|45|63
+Math|How many seconds are in an hour?|3600|360|6000|1440
+Math|How many sides does a hexagon have?|6|5|7|8
+Christmas|How many reindeer pull the sleigh, counting Rudolph?|9|8|7|12
+Christmas|What gifts did the Wise Men bring?|Gold, frankincense and myrrh|Silver, wine and bread|Gold, silk and honey|Jewels, oil and salt
+Christmas|What date is Christmas Eve?|December 24|December 25|December 23|December 31
+Christmas|What do people traditionally kiss under?|Mistletoe|Holly|A wreath|A pine branch
+Christmas|What is the name of the miser in A Christmas Carol?|Scrooge|Marley|Cratchit|Fezziwig`,1);
+  swap(WHO,['fall asleep before midnight','eat the most at dinner','cry over a gift','always show up late','tell the corniest joke','take leftovers home','survive a zombie apocalypse','sing the loudest and worst','forget the presents at home','get famous first','snore the loudest','spend all their money first','be glued to their phone','be the best Santa','burn the turkey','win a reality show','lose their keys every week','get lost even with GPS','wake up first on Christmas','regift a present'].map(x=>'Who would '+x+'?').join('\n'));
+  swap(MIMES,'chicken,Santa,reindeer,brushing teeth,driving,swimming,fishing,soccer,guitar,selfie,cooking,sleeping,monkey,robot,ballerina,frog,surfing,boxing,elephant,penguin,zombie,magician,snowman,vampire'.replaceAll(',','\n'));
+  swap(SECRETS,`What's your favorite holiday food?
+What would you do with a million dollars?
+What was your worst gift ever?
+What's your silliest fear?
+What was your childhood nickname?
+What song do you secretly sing?
+What's your weirdest habit?
+What superpower would you want?
+What's your most embarrassing moment?
+What's your best holiday memory?`);
+  swap(SAYINGS,`The early bird|catches the worm|wakes the neighbors|gets the flu|sings alone
+Don't count your chickens|before they hatch|after dark|in the rain|on an empty stomach
+Actions speak louder|than words|than thunder|at night|than dogs
+Better late|than never|than early|for dinner|with cake
+Don't judge a book|by its cover|by its price|before lunch|by its author
+When it rains,|it pours|we sleep|it shines|the dog hides
+A picture is worth|a thousand words|a pot of gold|a second look|a hundred bucks
+Every cloud has|a silver lining|a rainy day|a soft side|a golden edge
+Two heads are better|than one|than none|with hats|on a pillow
+Practice makes|perfect|you tired|friends|money
+Out of sight,|out of mind|out of luck|in the drawer|back at night
+Curiosity killed|the cat|the mood|the clock|the party
+There's no place|like home|like bed|to park|for socks
+You can't have your cake|and eat it too|without candles|on Monday|before dinner`,1);
+  swap(TUNES,`Best holiday food?|Turkey|Ham|Cookies|Pie
+Perfect vacation?|Beach|Mountains|Big city|The couch
+Best pet?|Dog|Cat|Fish|Bird
+Best time of day?|Morning|Afternoon|Night|Late night
+Pick a superpower?|Flying|Invisibility|Teleporting|Mind reading
+Sunday plan?|Cookout|Movie|Outing|Nap
+Ideal gift?|Clothes|Money|Perfume|Gadget
+Favorite dessert?|Pie|Cake|Ice cream|Pudding
+Worst chore?|Dishes|Laundry|Bathroom|Cooking
+Favorite season?|Summer|Fall|Winter|Spring`,1);
+  swap(BELLS,`Stand up, circle your chair and sit
+Give someone a hug
+Touch something red
+Walk to the tree and back
+Do three slow squats
+Swap seats with someone
+Greet three people
+Walk the runway like a model
+Touch the floor, then reach high
+Tiptoe to the door`);
+}
+/* ---- mais conteúdo (um item por ";") ---- */
+if(!room){
+  const MORE=LANG==='en'?{
+WORDS:'Holiday food|Pie;Holiday food|Candy cane;Holiday food|Cranberry sauce;Holiday food|Hot chocolate;Place|Zoo;Place|Library;Place|Gym;Place|Movie theater;Animal|Elephant;Animal|Cat;Animal|Parrot;Animal|Polar bear;Object|Umbrella;Object|Blender;Object|Pillow;Object|Toothbrush',
+PROMPTS:'The worst name for a reindeer:;What Santa does in July:;A rejected flavor of candy cane:;The elves went on strike because…;The worst song to play at dinner:;My excuse to skip the dishes:;This year the Christmas tree fell because…;What the dog is thinking during dinner:',
+DRAWINGS:'santa hat;snowflake;train;balloon;robot;giraffe;moon;cactus;hamburger;butterfly;octopus;motorcycle;watermelon;anchor;broom;key;ladder;dinosaur;boat;violin',
+QUIZ:'Geography|What is the capital of Spain?|Madrid|Barcelona|Seville|Valencia;Geography|Which river runs through London?|Thames|Seine|Danube|Nile;Science|What is the hardest natural material?|Diamond|Gold|Iron|Quartz;Science|Which organ pumps blood?|Heart|Liver|Lungs|Kidneys;Animals|Which animal is known for its very long neck?|Giraffe|Zebra|Camel|Hippo;Animals|What do pandas mostly eat?|Bamboo|Fish|Meat|Bananas;Food|Which country is pizza from?|Italy|France|Greece|Spain;Math|What is half of 250?|125|115|150|105;Christmas|What color is Rudolph\'s nose?|Red|Blue|Green|Gold;Christmas|What do children hang for Santa to fill?|Stockings|Hats|Scarves|Gloves',
+WHO:'Who would adopt ten dogs?;Who would fall for a prank?;Who takes the most photos?;Who would be a great comedian?;Who always says "five more minutes"?;Who would win a cooking contest?;Who talks to their plants?;Who would eat dessert first?;Who is the worst at keeping secrets?;Who would move to another country?',
+MIMES:'washing the car;blowing up a balloon;eating spaghetti;taking a photo;flying a kite;mopping;ice skating;kangaroo;giraffe;firefighter;doctor;painter;hairdresser;rowing;bowling;yawning;sneezing;riding a horse;building a snowman;decorating the tree',
+SECRETS:'What is your dream job?;What movie can you watch over and over?;What food could you eat every day?;What is something you have never done but want to?;What is your hidden talent?;What was your favorite toy?;What makes you laugh every time?;Which celebrity would you invite to dinner?',
+SAYINGS:'Too many cooks|spoil the broth|burn the house|eat the cake|make a party;Look before you|leap|eat|sing|sleep;The grass is always greener|on the other side|in the spring|at your house|after lunch;Easy come,|easy go|easy stay|hard fall|never leave;No pain,|no gain|no sleep|no food|no rain;Beggars can\'t be|choosers|sleepers|dancers|late',
+TUNES:'Best season for travel?|Summer|Fall|Winter|Spring;Favorite drink?|Soda|Juice|Coffee|Water;Best movie type?|Comedy|Action|Romance|Horror;Where to live?|City|Beach|Farm|Mountains;Best pizza?|Cheese|Pepperoni|Veggie|Hawaiian;Early or late?|Very early|On time|A bit late|Very late',
+BELLS:'Take off a shoe and put it back on;Shake hands with two people;Spin slowly twice;Sit on the floor and stand up;Walk backwards five steps;Fix someone\'s hair;Touch three blue things;Bow to the oldest person'
+  }:{
+WORDS:'Comida de Natal|Tender;Comida de Natal|Lombo;Comida de Natal|Manjar;Comida de Natal|Frutas secas;Lugar|Zoológico;Lugar|Biblioteca;Lugar|Feira;Lugar|Circo;Animal|Coruja;Animal|Gato-do-mato;Animal|Cavalo;Animal|Vaca;Objeto|Espelho;Objeto|Tesoura;Objeto|Sofá;Objeto|Celular',
+PROMPTS:'O que o Papai Noel faz em julho:;Um sabor de rabanada que foi proibido:;Os duendes entraram em greve porque…;Este ano a árvore de Natal caiu porque…;O que o cachorro pensa durante a ceia:;A pior resposta para "e os namoradinhos?":;O presente que sempre volta no ano seguinte:;A nova regra da ceia da família:',
+DRAWINGS:'floco de neve;trem;balão;panela de pressão;chinelo;coqueiro;tartaruga;abelha;cavalo;ônibus;escova de dentes;geladeira;ventilador;pipa;bola de futebol;aranha;cogumelo;vulcão;sereia;tesoura',
+QUIZ:'Geografia|Qual é a capital da Bahia?|Salvador|Ilhéus|Recife|Aracaju;Geografia|Qual rio atravessa Londres?|Tâmisa|Sena|Danúbio|Nilo;Ciência|Qual é o material natural mais duro?|Diamante|Ouro|Ferro|Quartzo;Ciência|Qual órgão bombeia o sangue?|Coração|Fígado|Pulmão|Rim;Animais|O que o panda mais come?|Bambu|Peixe|Carne|Banana;Animais|Qual animal é o símbolo da nota de 100 reais?|Garoupa|Onça-pintada|Arara|Mico-leão-dourado;Comida|De que é feita a tapioca?|Mandioca|Milho|Trigo|Arroz;Matemática|Quanto é a metade de 250?|125|115|150|105;Natal|De que cor é o nariz do Rudolph?|Vermelho|Azul|Verde|Dourado;Natal|O que as crianças penduram para o Papai Noel encher?|Meias|Chapéus|Cachecóis|Luvas',
+WHO:'Quem adotaria dez cachorros?;Quem cai em qualquer pegadinha?;Quem tira mais foto?;Quem seria um ótimo humorista?;Quem sempre pede "só mais cinco minutos"?;Quem conversa com as plantas?;Quem come a sobremesa antes?;Quem não consegue guardar segredo?;Quem moraria em outro país?;Quem dorme no sofá depois do almoço?',
+MIMES:'lavar o carro;encher um balão;comer macarrão;soltar foguete;passar pano;canguru;girafa;bombeiro;médico;pintor;cabeleireiro;remar;boliche;bocejar;espirrar;andar a cavalo;montar a árvore;fritar ovo;passar roupa;tirar leite',
+SECRETS:'Qual seria o emprego dos seus sonhos?;Que filme você veria mil vezes?;Que comida você comeria todo dia?;O que você nunca fez mas quer fazer?;Qual é o seu talento escondido?;Qual era o seu brinquedo favorito?;O que sempre faz você rir?;Que famoso você convidaria para a ceia?',
+SAYINGS:'De médico e de louco|todo mundo tem um pouco|ninguém quer ser|só se vive uma vez|o mundo está cheio;Antes tarde|do que nunca|do que cedo|que anoiteça|com fome;A ocasião faz|o ladrão|o doutor|o milagre|a festa;Quem vê cara|não vê coração|leva susto|não esquece|vê espelho;Saco vazio|não para em pé|não faz barulho|não pesa nada|vira pano;Em terra de cego|quem tem um olho é rei|ninguém vê novela|óculos não vende|todo mundo tropeça',
+TUNES:'Melhor bebida?|Refrigerante|Suco|Café|Água;Melhor tipo de filme?|Comédia|Ação|Romance|Terror;Onde morar?|Cidade|Praia|Roça|Montanha;Melhor pizza?|Mussarela|Calabresa|Portuguesa|Frango;Chegar na festa?|Bem cedo|Na hora|Um pouco atrasado|Muito atrasado;Melhor salgado?|Coxinha|Pastel|Pão de queijo|Esfiha',
+BELLS:'Tire um sapato e coloque de volta;Aperte a mão de duas pessoas;Gire duas vezes bem devagar;Ande cinco passos para trás;Arrume o cabelo de alguém;Toque em três coisas azuis;Faça reverência para a pessoa mais velha;Pegue um copo e coloque de volta'
+  };
+  const lists={WORDS,PROMPTS,DRAWINGS,QUIZ,WHO,MIMES,SECRETS,SAYINGS,TUNES,BELLS};
+  for(const k in MORE){
+    const have=new Set(lists[k].map(String));
+    for(const item of MORE[k].split(';')){const v=item.includes('|')?item.split('|'):item;if(!have.has(String(v)))lists[k].push(v)}
+  }
+}
+const langBtn=document.createElement('button');
+langBtn.id='lang';langBtn.textContent=LANG==='en'?'🌐 PT-BR':'🌐 English';
+langBtn.onclick=()=>{save('lang',LANG==='en'?'pt':'en');location.reload()};
+if(!room)document.body.append(langBtn);
+applyLang();
 
 snow();hills();
 room?phone():host();
