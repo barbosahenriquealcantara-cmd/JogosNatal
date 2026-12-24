@@ -204,6 +204,7 @@ const ICONS={
  gifts:svg(r(20,44,60,44,'#ef476f')+r(16,32,68,16,'#d63a60')+r(44,32,12,56,'#ffd166',0)+p('M50 32C30 32 30 10 42 16c6 3 8 10 8 16 0-6 2-13 8-16 12-6 12 16-8 16Z','#ffd166')+l('M8 10v14M92 14v18M76 4v10','#fff',4)),
  statue:svg(p('M50 4 62 16 90 30 82 70 62 96H32L14 66l8-40 16-10Z','#bde8ff')+c(50,32,13,'#fff')+l('M50 46v24M50 54 30 40M50 54l22-12M50 70 36 88M50 70l16 16','#14213d',6)+c(45,30,2,'#14213d')+c(55,30,2,'#14213d')),
 
+ boss:svg(p('M24 40 10 8l28 18ZM76 40 90 8 62 26Z','#e0f2fe')+c(50,56,36,'#7c3aed')+l('M28 40l17 9M72 40 55 49','#14213d',6)+c(38,54,5,'#fff')+c(62,54,5,'#fff')+p('M30 72q20-16 40 0Z','#14213d')+p('M38 67l5 8 5-10ZM53 65l5 10 5-8Z','#fff')),
  dont:svg(c(50,54,40,'#8d0801')+c(50,48,40,'#ef233c')+r(44,20,12,36,'#fff',6)+c(50,70,7,'#fff'))
 };
 /* ================= SOM, NEVE E CONFETE ================= */
@@ -417,7 +418,7 @@ function phone(){
   function done(){beep([660,880]);show(head(view)+'<div class="status">✓</div><h2>Enviado!</h2><p>Olhe para a TV</p>')}
   function render(){
     const v=view;
-    if(v.seq===lastSeq&&['draw','mash','shake','tilt','freeze'].includes(v.k))return;
+    if(v.seq===lastSeq&&['draw','mash','shake','tilt','freeze','boss'].includes(v.k))return;
     lastSeq=v.seq;
     if(v.done)return done();
     show(head(v)+(v.title?`<h2>${esc(v.title)}</h2>`:'')+(v.text?`<div class="card">${esc(v.text)}</div>`:'')+(v.k==='wait'?'<div class="hero">'+HAT+'</div>':''));
@@ -472,6 +473,27 @@ function phone(){
       const bar=add('<div class="meter"><div></div></div>').firstChild,seq=v.seq;S.peak=0;
       const iv=setInterval(()=>{if(view.seq!==seq)return clearInterval(iv);
         const m=S.motion?Math.round(S.peak*10)/10:-1;S.peak=0;bar.style.width=Math.min(100,Math.max(0,m)*8)+'%';send({t:'a',seq,v:m})},150);
+    }
+    if(v.k==='boss'){
+      const icon=add('<div class="steer">⚔️</div>'),info=add('<p>Arremesse sem soltar: ataca<br>Incline de lado: defende<br>Chacoalhe: cura</p>');
+      const pad=add('<div class="stack"><button style="--c:#e63946">⚔️ Atacar</button><button>🛡️ Defender</button><button style="--c:#05a67c">💚 Curar</button></div>');
+      const seq=v.seq,[a,d,h]=pad.children;let shield=false,sent=false,spike=0,from=S.shakes,mark=S.shakes,since=Date.now(),busy=0;
+      const act=(k,e)=>{if(Date.now()<busy)return;busy=Date.now()+700;icon.textContent=e;navigator.vibrate?.(40);send({t:'a',seq,v:k})};
+      a.onpointerdown=()=>act('hit','⚔️');h.onpointerdown=()=>act('heal','💚');
+      d.onpointerdown=()=>shield=true;d.onpointerup=d.onpointerleave=d.onpointercancel=()=>shield=false;
+      pad.hidden=true;setTimeout(()=>{if(!S.motion)pad.hidden=false},1500);
+      S.peak=0;
+      const iv=setInterval(()=>{if(view.seq!==seq)return clearInterval(iv);
+        const now=Date.now(),peak=S.peak;S.peak=0;
+        const on=shield||(S.tilt&&Math.abs(S.gamma)>45);
+        if(on!==sent){sent=on;icon.textContent=on?'🛡️':'⚔️';send({t:'a',seq,v:on?'def':'off'})}
+        if(now-since>1200){since=now;mark=S.shakes}
+        if(on||now<busy){spike=0;mark=S.shakes;return}
+        // várias idas e voltas = chacoalhar; um tranco só = arremesso
+        if(S.shakes-mark>=4){spike=0;mark=S.shakes;act('heal','💚');return}
+        if(!spike&&peak>13){spike=now;from=S.shakes}
+        if(spike&&now-spike>400){if(S.shakes-from<3)act('hit','💥');spike=0}
+      },80);
     }
     if(v.k==='draw'){
       const cv=add('<canvas id="pad" width="600" height="600"></canvas>'),x=cv.getContext('2d');
@@ -935,15 +957,13 @@ function host(){
   }
   /* ---- 11. Estátua de gelo ---- */
   async function statue(){
-    const list=ids(),hadMusic=musicEnabled,out=new Set(),noSensor=new Set(),moved={};
-    const alive=()=>list.filter(id=>!out.has(id)&&!noSensor.has(id)&&conns[id]);
-    const names=()=>{const e=$('#alive');if(e)e.innerHTML=list.map(id=>`<span class="chip${out.has(id)||noSensor.has(id)?' out':''}" style="--c:${color(id)}"><i>${out.has(id)?'🧊':'💃'}</i>${esc(P(id).name)}</span>`).join('')};
-    let phase='dance',until=0,round=1,over=false;
-    const dance=()=>{phase='dance';until=Date.now()+4000+Math.random()*5000;list.forEach(id=>moved[id]=0);startMusic();
-      screen(`<h3>Rodada ${round} de 5</h3><div class="signal" style="--c:#16b364"><div class="huge">DANCEM!</div></div><div class="chips" id="alive"></div>`);names()};
-    const freeze=()=>{phase='freeze';until=Date.now()+4500;stopMusic();beep([1568,1175],.12,'square');
-      screen(`<h3>Rodada ${round} de 5</h3><div class="signal" style="--c:#2f7bff"><div class="huge">ESTÁTUA!</div></div><div class="chips" id="alive"></div>`);names()};
-    screen('<h2>Segure o celular na mão. Quando a música parar, congele!</h2><div class="huge gold" id="cd">3</div>');
+    const list=ids(),hadMusic=musicEnabled,ice=new Set(),noSensor=new Set(),hits={},samples={},total={};
+    const names=()=>{const e=$('#alive');if(e)e.innerHTML=list.map(id=>`<span class="chip${ice.has(id)||noSensor.has(id)?' out':''}" style="--c:${color(id)}"><i>${ice.has(id)?'🧊':'💃'}</i>${esc(P(id).name)} ${total[id]||0}</span>`).join('')};
+    let phase='dance',start=0,until=0,round=1;
+    const panel=(t,c)=>{screen(`<h3>Rodada ${round} de 5</h3><div class="signal" style="--c:${c}"><div class="huge">${t}</div></div><div class="chips" id="alive"></div>`);names()};
+    const dance=()=>{phase='dance';start=Date.now();until=start+5000+Math.random()*5000;ice.clear();list.forEach(id=>hits[id]=samples[id]=0);startMusic();panel('DANCEM!','#16b364')};
+    const freeze=()=>{phase='freeze';until=Date.now()+4500;stopMusic();beep([1568,1175],.12,'square');panel('ESTÁTUA!','#2f7bff')};
+    screen('<h2>Só ganha ponto quem dança! Quando a música parar, congele.</h2><div class="huge gold" id="cd">3</div>');
     idle('Prepare a dança! 💃');await countdown();
     try{
       dance();
@@ -951,23 +971,60 @@ function host(){
         quiet:true,
         onAnswer(id,v){
           v=+v;if(v<0){noSensor.add(id);return}
-          if(phase==='dance')moved[id]=Math.max(moved[id]||0,v);
+          noSensor.delete(id);
+          if(phase==='dance'){samples[id]++;if(v>2.5)hits[id]++}
           // 1,3 s de tolerância para conseguir parar
-          else if(until-Date.now()<3200&&v>1.8&&!out.has(id)){out.add(id);beep([200,140],.15,'sawtooth');names()}
+          else if(until-Date.now()<3200&&v>1.8&&!ice.has(id)){ice.add(id);beep([200,140],.15,'sawtooth');names()}
         },
         until:()=>{
           if(Date.now()<until)return false;
-          if(phase==='dance'){freeze();return false}
-          // só pontua quem dançou de verdade
-          alive().forEach(id=>{if(moved[id]>2.5)add(id,30)});
-          if(++round>5||alive().length<=1){over=true;return true}
+          if(phase==='dance'){const min=(Date.now()-start)/300;list.forEach(id=>hits[id]/=Math.max(min,samples[id]));freeze();return false}
+          // precisa dançar pelo menos 35% do tempo; quem se mexeu na estátua perde a rodada
+          list.forEach(id=>{if(hits[id]>=.35&&!ice.has(id)){const n=Math.round(60*hits[id]);add(id,n);total[id]=(total[id]||0)+n}});
+          if(++round>5)return true;
           dance();return false;
         }
       });
     }finally{hadMusic?startMusic():stopMusic()}
-    const win=alive();if(over&&win.length===1)add(win[0],60);
-    screen(`<div class="hero">${ICONS.statue}</div><h1>${win.length?(win.length===1?'Sobreviveu:':'Sobreviveram:'):'Todo mundo virou gelo!'}</h1>${chips(win)}${noSensor.size?'<p>Sem sensor de movimento: '+[...noSensor].map(i=>esc(P(i).name)).join(', ')+'</p>':''}`);
-    confetti();await sleep(6000);
+    const rank=list.filter(id=>total[id]).sort((a,b)=>total[b]-total[a]);
+    screen(`<div class="hero">${ICONS.statue}</div><h1>${rank.length?'Pés de valsa':'Ninguém dançou!'}</h1><div class="chips">${rank.map(id=>chipHtml(`${P(id).name} +${total[id]}`,color(id))).join('')}</div>${noSensor.size?'<p>Sem sensor de movimento: '+[...noSensor].map(i=>esc(P(i).name)).join(', ')+'</p>':''}`);
+    if(rank.length)confetti();await sleep(6000);
+  }
+
+  /* ---- 12. Chefão cooperativo ---- */
+  async function boss(){
+    const list=ids(),max=250*list.length,def={},fx={};
+    let hp=max,life=100,warn=0,next=Date.now()+9000;
+    screen(`<h2>O Rabugelo quer congelar o Natal!</h2><div class="hero" id="foe">${ICONS.boss}</div><div class="meter"><div id="hp" style="width:100%;background:var(--red)"></div></div><h3>Vida do time</h3><div class="meter"><div id="life" style="width:100%;background:var(--green)"></div></div><h1 id="msg">Preparem-se…</h1><div class="huge gold" id="cd">3</div>`);
+    idle('Segure firme, sem soltar! ⚔️');await countdown();
+    const msg=t=>$('#msg').textContent=t,bars=()=>{$('#hp').style.width=hp/max*100+'%';$('#life').style.width=life+'%'};
+    msg('Ataquem!');
+    await ask(list,{k:'boss',title:'Derrotem o Rabugelo!'},120,{
+      onAnswer(id,v){
+        const now=Date.now();
+        if(v==='def'||v==='off'){def[id]=v==='def';return}
+        if(now-(fx[id]||0)<600||def[id])return;fx[id]=now;
+        if(v==='hit'){hp=Math.max(0,hp-10);add(id,2);beep([220],.06,'square');$('#foe').animate([{transform:'translateX(-3vmin)'},{transform:'translateX(3vmin)'},{transform:'none'}],200)}
+        if(v==='heal'&&life<100){life=Math.min(100,life+2+10/list.length);add(id,2);beep([880],.06)}
+        bars();
+      },
+      until(){
+        const now=Date.now();
+        if(!warn&&now>next){warn=now+3000;msg('🛡️ LÁ VEM GOLPE! INCLINEM!');beep([300,250],.25,'sawtooth')}
+        if(warn&&now>warn){
+          const on=list.filter(id=>conns[id]),safe=on.filter(id=>def[id]);
+          safe.forEach(id=>add(id,8));
+          const dmg=Math.round(35*(1-safe.length/(on.length||1)));
+          life=Math.max(0,life-dmg);bars();beep([120,90],.3,'sawtooth');
+          msg(dmg?`O time levou ${dmg} de dano! Chacoalhem para curar!`:'Defesa perfeita! Ataquem!');
+          warn=0;next=now+6000+Math.random()*3000;
+        }
+        return hp<=0||life<=0;
+      }
+    });
+    const win=hp<=0;if(win)list.forEach(id=>add(id,60));
+    screen(`<div class="hero">${ICONS.boss}</div><div class="huge gold">${win?'Vitória!':'Derrota…'}</div><h2>${win?'O Natal está salvo! +60 para cada um':'O Rabugelo venceu desta vez.'}</h2>`);
+    if(win)confetti();await sleep(6000);
   }
 
   const GAMES=[
@@ -981,7 +1038,8 @@ function host(){
     {key:'dont',name:'Não aperte!',fn:dont,min:1,col:['#e63946','#7f1d1d'],help:'Só aperte quando a TV mandar. Errou, perde pontos.'},
     {key:'eggnog',name:'Bata o eggnog',fn:eggnog,min:2,col:['#c98a1b','#8a5a0a'],help:'Chacoalhem o celular para cima e para baixo até encher o copo!'},
     {key:'gifts',name:'Chuva de presentes',fn:gifts,min:1,col:['#3a5bd9','#1f2f86'],help:'Incline o celular para mover o seu trenó. Presente +10, estrela +30, carvão −15.'},
-    {key:'statue',name:'Estátua de gelo',fn:statue,min:2,col:['#2a9fd6','#14577a'],help:'Dancem enquanto a música toca. Quando parar, ninguém se mexe!'}
+    {key:'statue',name:'Estátua de gelo',fn:statue,min:2,col:['#2a9fd6','#14577a'],help:'Só ganha ponto quem dança. Quando a música parar, ninguém se mexe, senão perde os pontos da rodada!'},
+    {key:'boss',name:'Chefão Rabugelo',fn:boss,min:1,col:['#6d28d9','#3b0764'],help:'Todos juntos! Finja arremessar o celular para atacar (sem soltar!), incline de lado para defender e chacoalhe para curar o time.'}
   ];
 }
 
