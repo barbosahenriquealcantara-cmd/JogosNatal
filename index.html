@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Festa de Natal Barbosa</title>
+<title>Festa de Natal Familia Barbosa</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
@@ -563,7 +563,7 @@ function phone(){
       cv.onpointerup=cv.onpointercancel=()=>last=null;
     }
   }
-  show(`<div class="hero">${HAT}</div><h1>Festa de Natal Barbosa</h1><form class="panel"><input id="n" maxlength="12" placeholder="Seu nome" value="${esc(me.name)}" autocomplete="off"><button class="b-green">Entrar na festa</button></form>`);
+  show(`<div class="hero">${HAT}</div><h1>Festa de Natal Familia Barbosa</h1><form class="panel"><input id="n" maxlength="12" placeholder="Seu nome" value="${esc(me.name)}" autocomplete="off"><button class="b-green">Entrar na festa</button></form>`);
   app.querySelector('form').onsubmit=e=>{e.preventDefault();const n=$('#n').value.trim();if(!n)return;me.name=n;save('me',me);joined=true;sensors();wake();beep([523,784]);connect()};
   document.addEventListener('visibilitychange',()=>{if(joined&&!document.hidden){heard=Date.now();if(!(conn&&conn.open))connect()}});
 }
@@ -682,7 +682,7 @@ function host(){
     gen++;cur=null;inMenu=true;clock();setMusicScene('menu');
     idle('Aguardando o próximo jogo 🎁');
     const url=location.href.split('?')[0]+'?s='+code+'&l='+LANG;
-    show(`<div class="title">${HAT}<h1>Festa de Natal Barbosa</h1></div>
+    show(`<div class="title">${HAT}<h1>Festa de Natal Familia Barbosa</h1></div>
     <div class="lobby">
       <div class="panel join"><h3>Entre na festa</h3><div id="qr"></div><p>Aponte a câmera</p><p class="gold" id="count"></p></div>
       <div class="panel opts">
@@ -1346,7 +1346,7 @@ const QUIZ=[
 /* ================= IDIOMA (PT-BR / EN) ================= */
 let LANG=room?new URLSearchParams(location.search).get('l')||'pt':load('lang','pt');
 const D=Object.fromEntries(`
-Festa de Natal Barbosa~The Barbosa Family Christmas
+Festa de Natal Familia Barbosa~The Barbosa Family Christmas
 Entre na festa~Join the party
 Entrar na festa~Join the party
 Seu nome~Your name
@@ -1587,7 +1587,7 @@ function translate(n){
   n.childNodes.forEach(translate);
 }
 new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(translate))).observe(document.body,{childList:true,subtree:true});
-function applyLang(){document.documentElement.lang=LANG==='en'?'en':'pt-BR';document.title=LANG==='en'?'The Barbosa Family Christmas':'Festa de Natal Barbosa';translate(document.body)}
+function applyLang(){document.documentElement.lang=LANG==='en'?'en':'pt-BR';document.title=LANG==='en'?'The Barbosa Family Christmas':'Festa de Natal Familia Barbosa';translate(document.body)}
 
 /* conteúdo próprio em inglês (adaptado, não é tradução literal) */
 if(!room&&LANG==='en'){
